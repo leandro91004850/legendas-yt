@@ -1,0 +1,6 @@
+# Dados de acesso ao banco de dados (com a senha): ficam só neste computador
+.env
+
+# Cache do Python
+__pycache__/
+*.pyc
