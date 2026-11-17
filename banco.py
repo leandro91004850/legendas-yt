@@ -12,7 +12,8 @@ mas não guarda nada, e a interface avisa.
 
 Tabelas
   videos               um por vídeo do YouTube: título e canal
-  recentes             a lista "Recentes", na ordem da tela, com onde cada vídeo parou
+  recentes             a lista "Recentes", na ordem da tela, com onde cada vídeo parou: todos os
+                       vídeos, menos os tirados da lista com × (esses continuam em videos)
   preferencias         tamanho da legenda e o que mostrar sobre o vídeo
   legendas             faixas de legenda baixadas: idioma, se é automática, idioma da tradução
   legendas_escolhidas  que faixa cada opção do seletor de idioma (auto, en, pt) abriu em cada vídeo
@@ -44,6 +45,7 @@ BATCH = 500                  # linhas por INSERT: poucas idas e voltas ao servid
 MAX_WORD = 60                # "palavra" maior que isso é lixo (ex.: um link sem espaços)
 CHOICES = ("auto", "en", "pt")   # opções do seletor de idioma da interface
 IMPORT_FLAG = "_importado_json"  # em preferencias: os arquivos JSON antigos já vieram para o banco
+ALL_VIDEOS_FLAG = "_lista_sem_limite"  # em preferencias: os vídeos que o antigo limite de 30 tirou já voltaram
 NOT_SAVING = " Os dados não estão sendo salvos."
 NOT_CONFIGURED = ("Banco de dados não configurado: preencha os dados de acesso no botão do banco de "
                   "dados (ou no arquivo .env da pasta do app)." + NOT_SAVING)
@@ -584,12 +586,15 @@ class Banco:
         return self.run(q)
 
     def _write_recent(self, cur, items: list) -> int:
-        """Troca a lista de recentes do banco por `items`; devolve quantos vídeos gravou."""
+        """Troca a lista do banco por `items`; devolve quantos vídeos gravou."""
         rows = _recent_rows(items)
         if rows:
+            # título novo grava; vídeo que já estava igual no banco não é regravado
             insert_many(cur, "INSERT INTO videos (id, url, titulo, autor) VALUES {} ON CONFLICT (id) DO UPDATE"
                              " SET titulo = COALESCE(EXCLUDED.titulo, videos.titulo),"
-                             " autor = COALESCE(EXCLUDED.autor, videos.autor)",
+                             " autor = COALESCE(EXCLUDED.autor, videos.autor)"
+                             " WHERE (EXCLUDED.titulo IS NOT NULL AND EXCLUDED.titulo IS DISTINCT FROM videos.titulo)"
+                             " OR (EXCLUDED.autor IS NOT NULL AND EXCLUDED.autor IS DISTINCT FROM videos.autor)",
                         [(r["id"], watch_url(r["id"]), r["title"], r["author"]) for r in rows])
         cur.execute("DELETE FROM recentes")
         if rows:
@@ -599,8 +604,44 @@ class Banco:
         return len(rows)
 
     def save_recent(self, items: list) -> bool:
-        """Grava a lista inteira (até 30 vídeos) numa transação: a ordem do banco é a da tela."""
+        """Grava a lista inteira numa transação: a ordem do banco é a da tela."""
         return self.run(lambda cur: self._write_recent(cur, items) >= 0, False)
+
+    def update_recent(self, items: list) -> bool:
+        """Grava só onde estes vídeos pararam e o título deles, sem mexer na lista (é o que muda a
+        cada poucos segundos enquanto um vídeo toca: não vale regravar a lista inteira)."""
+        rows = _recent_rows(items)
+
+        def q(cur):
+            for r in rows:
+                cur.execute("UPDATE recentes SET parou_em = %s, duracao = %s WHERE video_id = %s",
+                            (r["pos"], r["dur"], r["id"]))
+                if r["title"] or r["author"]:
+                    cur.execute("UPDATE videos SET titulo = COALESCE(%s, titulo), autor = COALESCE(%s, autor)"
+                                " WHERE id = %s", (r["title"], r["author"], r["id"]))
+            return True
+        return self.run(q, False) if rows else True
+
+    def restore_videos(self) -> int:
+        """Uma vez só (a lista tinha um limite de 30 vídeos): os vídeos do banco que tinham saído da
+        lista voltam para o fim dela, os mais novos primeiro. Devolve quantos voltaram."""
+        def q(cur):
+            cur.execute("SELECT 1 FROM preferencias WHERE chave = %s", (ALL_VIDEOS_FLAG,))
+            if cur.fetchone():
+                return 0
+            cur.execute("SELECT COALESCE(MAX(ordem), -1) FROM recentes")
+            last = cur.fetchone()[0]
+            cur.execute("SELECT v.id, v.criado_em FROM videos v"
+                        " WHERE NOT EXISTS (SELECT 1 FROM recentes r WHERE r.video_id = v.id)"
+                        " ORDER BY v.criado_em DESC, v.id")
+            back = cur.fetchall()
+            insert_many(cur, "INSERT INTO recentes (video_id, ordem, escolha, aberto_em) VALUES {}",
+                        [(vid, last + 1 + n, "auto", created) for n, (vid, created) in enumerate(back)])
+            cur.execute(UPSERT_PREF, (ALL_VIDEOS_FLAG, json.dumps(time.strftime("%Y-%m-%d %H:%M:%S"))))
+            if back:
+                log.info("Banco de dados: %d vídeos que tinham saído da lista voltaram para ela", len(back))
+            return len(back)
+        return self.run(q, 0)
 
     def load_prefs(self) -> dict | None:
         def q(cur):

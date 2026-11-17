@@ -35,9 +35,10 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
    A janela pode ficar bem pequena (até 320×200): abaixo de uns 720×460, o menu e a lista de
    falas somem e fica só o vídeo, com a legenda proporcional a ele. Aumente a janela para o
    menu e a lista voltarem.
-5. **Recentes** lista os últimos 30 vídeos abertos, com o ponto onde você parou; clique para
-   continuar dali. Ao lado de cada vídeo, as setas o sobem ou descem na lista (é essa a ordem
-   da sequência do item 6) e o **×** o tira da lista.
+5. **Recentes** lista todos os vídeos guardados no banco de dados, sem limite, com o ponto onde
+   você parou (o total aparece no topo da lista); clique para continuar dali. Ao lado de cada
+   vídeo, as setas o sobem ou descem na lista (é essa a ordem da sequência do item 6) e o **×** o
+   tira da lista; a legenda e as palavras dele continuam no banco.
 6. Quando um vídeo termina, o app toca o de baixo na lista de Recentes (marcado **a seguir**),
    de onde ele tinha parado, e assim por diante até o fim da lista. Um link novo entra no topo;
    um vídeo aberto pela lista fica no lugar dele, para a sequência seguir dali. Se um vídeo da
@@ -76,7 +77,9 @@ tinha ficado pela metade, só o que falta vai para o tradutor.
 
 Na primeira conexão, o histórico e as preferências das versões antigas (arquivos em
 `%APPDATA%\LegendasYT\` no Windows ou `~/.local/share/LegendasYT/` no Linux) são copiados para o
-banco; os arquivos ficam onde estão. Sem banco (não configurado ou fora do ar) o app funciona, mas
+banco; os arquivos ficam onde estão. A lista de Recentes já teve um limite de 30 vídeos: na
+primeira vez que esta versão abre, os vídeos do banco que tinham saído dela voltam, no fim da
+lista (os mais novos primeiro). Sem banco (não configurado ou fora do ar) o app funciona, mas
 não guarda nada: o motivo aparece em vermelho no topo da janela (clique nele para abrir a
 configuração) e o botão do banco ganha um ponto vermelho; quando o servidor volta, o app reconecta
 sozinho.
@@ -84,7 +87,7 @@ sozinho.
 | Tabela | O que guarda |
 |---|---|
 | `videos` | um por vídeo do YouTube: título e canal |
-| `recentes` | a lista Recentes, na ordem da tela, com onde cada vídeo parou |
+| `recentes` | a lista Recentes, na ordem da tela, com onde cada vídeo parou: todos os vídeos, menos os tirados com × |
 | `preferencias` | tamanho da legenda e o que mostrar sobre o vídeo |
 | `legendas` | as faixas de legenda baixadas: idioma, se é automática, idioma da tradução |
 | `legendas_escolhidas` | que faixa cada opção do seletor de idioma abriu em cada vídeo |

@@ -165,15 +165,14 @@ def friendly_error(exc: Exception) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Dados que sobrevivem ao fechar o app: ficam no banco de dados (banco.py). O
-# histórico dos últimos vídeos (com o ponto onde cada um parou) e as preferências
-# também ficam na memória: a interface lê daqui, sem esperar o banco, e as
-# gravações vão para o banco numa thread à parte.
+# Dados que sobrevivem ao fechar o app: ficam no banco de dados (banco.py). A
+# lista de vídeos (Recentes: todos os do banco, com o ponto onde cada um parou) e
+# as preferências também ficam na memória: a interface lê daqui, sem esperar o
+# banco, e as gravações vão para o banco numa thread à parte.
 # Versões antigas guardavam o histórico e as preferências em arquivos JSON no
 # perfil do usuário; na primeira conexão eles são copiados para o banco (os
 # arquivos ficam onde estão).
 # --------------------------------------------------------------------------- #
-HISTORY_LIMIT = 30
 HISTORY_SAVE_EVERY = 15  # segundos entre gravações da posição do vídeo
 PREF_KEYS = ("subSize", "show")  # tamanho da legenda; o que mostrar sobre o vídeo
 STARTUP_WAIT = 10        # segundos que a interface espera o banco responder na abertura
@@ -232,20 +231,23 @@ class Prefs:
 
 
 class History:
-    """Lista de vídeos recentes: {id, url, source, at, title, author, pos, dur}.
+    """Lista de vídeos (Recentes): {id, url, source, at, title, author, pos, dur}. Tem todos os
+    vídeos do banco, menos os tirados com ×; não há limite.
     Link novo entra no topo; vídeo aberto pela própria lista fica no lugar, para que, quando ele
     termina, o app siga para o de baixo. As setas da lista sobem ou descem um vídeo (move).
     `at` diz quando cada um foi aberto pela última vez.
-    A lista fica na memória e vai inteira para o banco (tabelas recentes e videos) a cada
-    mudança, numa thread à parte."""
+    A lista fica na memória e é gravada no banco numa thread à parte: inteira quando muda (vídeo
+    novo, ordem, remoção); só a linha do vídeo quando muda apenas onde ele parou ou o título."""
 
-    def __init__(self, db: Banco, limit: int = HISTORY_LIMIT):
-        self.db, self.limit = db, limit
+    def __init__(self, db: Banco):
+        self.db = db
         self._lock = threading.Lock()
         self._items: list[dict] = []
         # só grava depois de ler a lista do banco: gravar antes apagaria a que está lá
         self._loaded = False
-        self._dirty, self._queued, self._saved_at = False, False, 0.0
+        self._dirty = False          # a lista mudou: grava a lista inteira
+        self._touched: set[str] = set()   # só a posição ou o título destes vídeos mudou
+        self._queued, self._saved_at = False, 0.0
 
     def load(self) -> bool:
         """Junta a lista guardada no banco à da memória (vídeos abertos antes disso, com o banco
@@ -257,7 +259,6 @@ class History:
             if not self._loaded:
                 ids = {x["id"] for x in self._items}
                 self._items += [x for x in saved if x["id"] not in ids]
-                del self._items[self.limit:]
                 self._dirty = self._dirty or bool(ids)
                 self._loaded = True
         return True
@@ -268,7 +269,7 @@ class History:
         nesta sessão continuam e vão para o topo da lista do banco novo."""
         with self._lock:
             if self._loaded:
-                self._items, self._dirty = [], False
+                self._items, self._dirty, self._touched = [], False, set()
             self._loaded = False
 
     def items(self) -> list[dict]:
@@ -290,7 +291,6 @@ class History:
                 self._items.remove(item)
                 self._items.insert(0, item)
             item.update(url=watch_url(vid), source=source, at=int(time.time()))
-            del self._items[self.limit:]
             self._dirty = True
             need_title = not item.get("title")
         self.save()
@@ -327,13 +327,13 @@ class History:
             item = next((x for x in self._items if x["id"] == vid), None)
             if item is not None:
                 item.update(fields)
-                self._dirty = True
+                self._touched.add(vid)
 
     def save(self, force: bool = True) -> None:
-        """Manda a lista para o banco se algo mudou; com force=False, no máximo a cada
-        HISTORY_SAVE_EVERY segundos. Volta na hora: quem grava é a thread do banco."""
+        """Manda para o banco o que mudou; com force=False, no máximo a cada HISTORY_SAVE_EVERY
+        segundos. Volta na hora: quem grava é a thread do banco."""
         with self._lock:
-            if (not self._dirty or self._queued
+            if (not (self._dirty or self._touched) or self._queued
                     or (not force and time.time() - self._saved_at < HISTORY_SAVE_EVERY)):
                 return
             self._queued = True
@@ -342,18 +342,21 @@ class History:
                 self._queued = False
 
     def _write(self) -> None:
-        """Na thread do banco: grava a lista inteira numa transação. Se o banco estava fora do ar
-        na abertura, antes junta a lista que está lá."""
+        """Na thread do banco. Lista mudou: grava a lista inteira numa transação; senão, só as
+        linhas dos vídeos que mudaram. Se o banco estava fora do ar na abertura, antes junta a
+        lista que está lá."""
         with self._lock:
             self._queued = False
         if not self._loaded and not self.load():
-            return                       # ainda fora do ar: a lista continua marcada para gravar
+            return                       # ainda fora do ar: as mudanças continuam marcadas
         with self._lock:
-            items = [dict(x) for x in self._items]
-            self._dirty, self._saved_at = False, time.time()
-        if not self.db.save_recent(items):
+            whole, touched = self._dirty, self._touched
+            items = [dict(x) for x in self._items if whole or x["id"] in touched]
+            self._dirty, self._touched, self._saved_at = False, set(), time.time()
+        if not (self.db.save_recent(items) if whole else self.db.update_recent(items)):
             with self._lock:
-                self._dirty = True
+                self._dirty = self._dirty or whole
+                self._touched |= touched
 
 
 def video_title(vid: str) -> tuple[str, str]:
@@ -401,14 +404,15 @@ class Api:
 
     def _open_db(self):
         """Conecta ao banco, traz uma vez só o histórico e as preferências dos arquivos JSON das
-        versões antigas e lê a lista de recentes e as preferências (na abertura do app e quando os
-        dados de acesso mudam pela tela)."""
+        versões antigas (e os vídeos que o antigo limite de 30 tirou da lista) e lê a lista de
+        vídeos e as preferências (na abertura do app e quando os dados de acesso mudam pela tela)."""
         if not self._db.configured:
             return
         old_items = read_json(data_dir() / "historico.json", [])
         old_prefs = read_json(data_dir() / "preferencias.json", {})
         if old_items or old_prefs:
             self._db.import_json(old_items, {k: v for k, v in old_prefs.items() if k in PREF_KEYS})
+        self._db.restore_videos()
         self._history.load()
         self._prefs.load()
 

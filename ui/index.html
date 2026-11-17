@@ -167,7 +167,7 @@
   <span id="status"></span>
   <span id="dbStatus" title="Clique para configurar o banco de dados"></span>
   <div id="recent" hidden>
-    <div class="head">Vídeos recentes — clique para continuar de onde parou</div>
+    <div class="head" id="recentHead">Vídeos — clique para continuar de onde parou</div>
     <div id="recentList"></div>
   </div>
   <div id="dbPanel" role="dialog" aria-label="Banco de dados" hidden>
@@ -347,6 +347,9 @@
   function renderRecent() {
     const list = $('recentList');
     list.innerHTML = '';
+    // a lista tem todos os vídeos do banco (menos os tirados com ×): o total ajuda a se achar
+    $('recentHead').textContent = (recent.length === 1 ? '1 vídeo' : `${recent.length} vídeos`) +
+      ' — clique para continuar de onde parou';
     if (!recent.length) { list.innerHTML = '<div class="r-empty">Nenhum vídeo na lista.</div>'; return; }
     const upNext = nextAfterCurrent();
     for (const [i, h] of recent.entries()) {

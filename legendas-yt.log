@@ -314,3 +314,78 @@ connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection re
 2026-11-16 16:39:25,602 INFO Banco de dados: importados dos arquivos JSON 29 vídeos recentes e 1 preferências
 2026-11-16 16:40:19,519 INFO Vídeo RtozEKxul04: 265 falas em en (auto) -> pt
 2026-11-16 16:40:55,982 INFO Vídeo 0J3vgcE5i2o: 78 falas em en (manual) -> pt
+2026-11-16 16:48:28,469 INFO Vídeo 9OFpfTd0EIs: 64 falas em en (manual) -> pt
+2026-11-16 16:53:23,069 INFO Vídeo v2AC41dglnM: 70 falas em en (manual) -> pt
+2026-11-16 16:58:16,572 INFO Vídeo JPC0n_ml4kc: 66 falas em en (auto) -> pt
+2026-11-16 17:02:10,313 INFO Vídeo sjGl-pq4RxQ: 49 falas em en (auto) -> pt
+2026-11-16 17:30:59,247 INFO Vídeo AIBv2GEnXlc: 42 falas em en (manual) -> pt
+2026-11-16 17:34:52,186 INFO Vídeo 8SbUC-UaAxE: 69 falas em en (manual) -> pt
+2026-11-16 17:41:48,396 INFO Vídeo SECVGN4Bsgg: 42 falas em en (manual) -> pt
+2026-11-16 17:45:16,925 INFO Vídeo p3j2NYZ8FKs: 37 falas em en (auto) -> pt
+2026-11-16 17:49:11,365 INFO Vídeo zudbz4hOcbc: 54 falas em en (auto) -> pt
+2026-11-16 17:50:23,322 INFO Vídeo 6RUIeX6UCT8: 50 falas em en (manual) -> pt
+2026-11-17 08:19:03,321 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 08:19:05,373 INFO Vídeo RtozEKxul04: 265 falas em en (auto) -> pt; 265 já traduzidas no banco
+2026-11-17 08:24:36,539 INFO Vídeo UF8uR6Z6KLc: 244 falas em en (manual) -> pt
+2026-11-17 08:39:44,316 INFO Vídeo VVHb0f-nx1Y: 2424 falas em en (auto) -> pt
+2026-11-17 08:39:51,188 WARNING Google: enviei 32 falas e voltaram 31
+2026-11-17 08:39:51,304 INFO Google (itens): lote de 32 falas traduzido
+2026-11-17 08:39:52,182 WARNING Google: enviei 35 falas e voltaram 34
+2026-11-17 08:39:52,279 INFO Google (itens): lote de 35 falas traduzido
+2026-11-17 08:39:59,472 WARNING Google: enviei 40 falas e voltaram 39
+2026-11-17 08:39:59,569 INFO Google (itens): lote de 40 falas traduzido
+2026-11-17 08:44:23,597 INFO Vídeo 0J3vgcE5i2o: 78 falas em en (manual) -> pt; 78 já traduzidas no banco
+2026-11-17 08:48:26,777 INFO Vídeo Kbj2Zss-5GY: 62 falas em en (manual) -> pt; 62 já traduzidas no banco
+2026-11-17 08:52:13,978 INFO Vídeo 9OFpfTd0EIs: 64 falas em en (manual) -> pt; 64 já traduzidas no banco
+2026-11-17 08:54:21,435 INFO Vídeo v2AC41dglnM: 70 falas em en (manual) -> pt; 70 já traduzidas no banco
+2026-11-17 08:59:14,723 INFO Vídeo JPC0n_ml4kc: 66 falas em en (auto) -> pt; 66 já traduzidas no banco
+2026-11-17 08:59:24,376 INFO Vídeo sjGl-pq4RxQ: 49 falas em en (auto) -> pt; 49 já traduzidas no banco
+2026-11-17 09:04:16,097 INFO Vídeo AIBv2GEnXlc: 42 falas em en (manual) -> pt; 42 já traduzidas no banco
+2026-11-17 09:08:07,652 INFO Vídeo 8SbUC-UaAxE: 69 falas em en (manual) -> pt; 69 já traduzidas no banco
+2026-11-17 09:17:24,922 INFO Vídeo SECVGN4Bsgg: 42 falas em en (manual) -> pt; 42 já traduzidas no banco
+2026-11-17 09:20:53,299 INFO Vídeo p3j2NYZ8FKs: 37 falas em en (auto) -> pt; 37 já traduzidas no banco
+2026-11-17 09:25:14,671 INFO Vídeo zudbz4hOcbc: 54 falas em en (auto) -> pt; 54 já traduzidas no banco
+2026-11-17 10:37:24,222 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-17 10:37:56,789 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 10:40:33,886 INFO Vídeo 6RUIeX6UCT8: 50 falas em en (manual) -> pt; 50 já traduzidas no banco
+2026-11-17 10:43:47,803 INFO Vídeo JWdZEumNRmI: 59 falas em en (manual) -> pt
+2026-11-17 10:47:40,864 INFO Vídeo CYiCjMOipn0: 102 falas em en (auto) -> pt
+2026-11-17 10:55:05,877 INFO Vídeo 5HI_xFQWiYU: 61 falas em en (manual) -> pt
+2026-11-17 10:58:44,711 INFO Vídeo 4N1iwQxiHrs: 43 falas em en (manual) -> pt
+2026-11-17 13:57:18,842 INFO Vídeo fJ9rUzIMcZQ: 74 falas em en (manual) -> pt
+2026-11-17 14:03:15,877 INFO Vídeo go80KSAH4Pg: 56 falas em en (auto) -> pt
+2026-11-17 14:05:15,763 INFO Vídeo ZiSsBhIUCB8: 45 falas em en (auto) -> pt
+2026-11-17 14:05:58,722 INFO Vídeo uDeIZhuefrw: 46 falas em en (auto) -> pt
+2026-11-17 14:06:22,016 INFO Vídeo Rs-4ERnJxbA: 75 falas em en (manual) -> pt
+2026-11-17 14:07:17,460 INFO Vídeo S_E2EHVxNAE: 43 falas em en (manual) -> pt
+2026-11-17 14:15:06,432 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 14:15:06,776 INFO Banco de dados: 9 vídeos que tinham saído da lista voltaram para ela
+2026-11-17 14:15:08,561 INFO Vídeo Rs-4ERnJxbA: 75 falas em en (manual) -> pt; 75 já traduzidas no banco
+2026-11-17 14:15:31,162 INFO Vídeo S_E2EHVxNAE: 43 falas em en (manual) -> pt; 43 já traduzidas no banco
+2026-11-17 14:25:38,594 INFO Vídeo uDeIZhuefrw: 46 falas em en (auto) -> pt; 46 já traduzidas no banco
+2026-11-17 14:37:20,770 INFO Vídeo ZiSsBhIUCB8: 45 falas em en (auto) -> pt; 45 já traduzidas no banco
+2026-11-17 14:41:13,485 INFO Vídeo go80KSAH4Pg: 56 falas em en (auto) -> pt; 56 já traduzidas no banco
+2026-11-17 14:45:38,686 INFO Vídeo fJ9rUzIMcZQ: 74 falas em en (manual) -> pt; 74 já traduzidas no banco
+2026-11-17 14:51:38,591 INFO Vídeo RtozEKxul04: 265 falas em en (auto) -> pt; 265 já traduzidas no banco
+2026-11-17 15:00:45,945 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-17 15:00:56,449 INFO Vídeo UF8uR6Z6KLc: 244 falas em en (manual) -> pt
+2026-11-17 15:17:09,345 INFO Vídeo VVHb0f-nx1Y: 2424 falas em en (auto) -> pt
+2026-11-17 15:17:20,648 WARNING Google: enviei 32 falas e voltaram 31
+2026-11-17 15:17:20,744 INFO Google (itens): lote de 32 falas traduzido
+2026-11-17 15:17:21,008 WARNING Google: enviei 35 falas e voltaram 34
+2026-11-17 15:17:21,097 INFO Google (itens): lote de 35 falas traduzido
+2026-11-17 15:17:26,576 WARNING Google: enviei 40 falas e voltaram 39
+2026-11-17 15:17:26,667 INFO Google (itens): lote de 40 falas traduzido
+2026-11-17 15:18:02,463 INFO Vídeo 7YkeXK7Hqio: 49 falas em en (auto) -> pt
+2026-11-17 15:18:57,576 INFO Vídeo D7PI-XoUOOk: 75 falas em en (auto) -> pt
+2026-11-17 15:20:01,721 INFO Vídeo 3Ev1PQEm7ns: 73 falas em en (auto) -> pt
