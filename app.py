@@ -501,9 +501,14 @@ class Api:
             self._history.remove(video_id)
 
     def move_in_history(self, video_id, delta):
-        """Sobe (-1) ou desce (+1) um vídeo na lista de recentes."""
-        if extract_video_id(str(video_id)) == video_id and delta in (-1, 1):
-            self._history.move(video_id, int(delta))
+        """Sobe (delta < 0) ou desce (delta > 0) um vídeo na lista de recentes: uma posição pelas
+        setas, várias quando ele é arrastado."""
+        try:
+            steps = int(delta)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if extract_video_id(str(video_id)) == video_id and not isinstance(delta, bool) and steps == delta and steps:
+            self._history.move(video_id, steps)
 
     def progress(self, video_id, seconds, duration):
         """A interface avisa onde o vídeo está, para retomar dali depois."""

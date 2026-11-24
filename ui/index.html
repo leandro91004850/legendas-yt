@@ -61,6 +61,13 @@
   .r-item .r-mv[aria-disabled="true"] { opacity: .15; background: none; color: var(--muted); cursor: default; }
   .r-item.moved { animation: r-moved 1s ease-out; }       /* realça o vídeo que acabou de mudar de lugar */
   @keyframes r-moved { from { background-color: #3d3519; } }
+  /* arrastar para mudar a ordem: o vídeo segue o ponteiro e os outros abrem espaço para ele */
+  .r-thumb img { -webkit-user-drag: none; }
+  #recentList.sorting .r-item { transition: transform .15s ease; }
+  #recentList.sorting .r-item.dragging { position: relative; z-index: 2; transition: none;
+    background: #26262c; box-shadow: 0 8px 22px rgba(0,0,0,.6); }
+  #recentList.sorting .r-item.current.dragging { box-shadow: inset 3px 0 var(--accent), 0 8px 22px rgba(0,0,0,.6); }
+  body.row-drag, body.row-drag * { cursor: grabbing !important; user-select: none; }
   .r-empty { padding: 14px 12px; color: var(--muted); }
 
   /* botão do banco de dados (ponto vermelho: sem conexão) e o painel com os dados de acesso */
@@ -345,17 +352,18 @@
   }
 
   function renderRecent() {
+    if (drag) endDrag(false);        // a lista vai ser refeita (ex.: o vídeo acabou): o arrasto acaba
     const list = $('recentList');
     list.innerHTML = '';
     // a lista tem todos os vídeos do banco (menos os tirados com ×): o total ajuda a se achar
     $('recentHead').textContent = (recent.length === 1 ? '1 vídeo' : `${recent.length} vídeos`) +
-      ' — clique para continuar de onde parou';
+      ' — clique para continuar de onde parou; arraste para mudar a ordem';
     if (!recent.length) { list.innerHTML = '<div class="r-empty">Nenhum vídeo na lista.</div>'; return; }
     const upNext = nextAfterCurrent();
     for (const [i, h] of recent.entries()) {
       const el = document.createElement('div');
       el.className = 'r-item' + (h.id === currentId ? ' current' : '');
-      el.innerHTML = '<div class="r-thumb"><img alt="" loading="lazy"><i></i></div>' +
+      el.innerHTML = '<div class="r-thumb"><img alt="" loading="lazy" draggable="false"><i></i></div>' +
                      '<div class="r-txt"><div class="r-title"></div><div class="r-meta"></div></div>' +
                      '<div class="r-acts"><div class="r-move">' +
                      '<button class="r-mv" title="Subir na lista" aria-label="Subir na lista">' +
@@ -464,23 +472,129 @@
     try { await window.pywebview.api.remove_from_history(id); } catch {}
   }
 
-  // sobe (-1) ou desce (+1) um vídeo na lista; a sequência segue a nova ordem
-  async function moveRecent(id, delta, e) {
-    e.stopPropagation();
-    // o 2º clique de um duplo-clique cairia no vídeo que tomou o lugar deste e desfaria a troca
-    if (e.detail > 1) return;
-    const i = recent.findIndex(h => h.id === id), j = i + delta;
-    if (i < 0 || j < 0 || j >= recent.length) return;
-    recent.splice(j, 0, recent.splice(i, 1)[0]);
+  // leva o vídeo da posição i para a j (setas ou arrastando) e grava; a sequência segue a nova
+  // ordem. Realça o vídeo no lugar novo e o mantém à vista. Devolve a linha dele.
+  function placeRecent(i, j) {
+    const h = recent.splice(i, 1)[0];
+    recent.splice(j, 0, h);
     renderRecent();
-    // realça o vídeo na posição nova e o mantém à vista; pelo teclado, o foco vai junto com ele
     const row = $('recentList').children[j], box = $('recent');
     row.classList.add('moved');
     if (row.offsetTop < box.scrollTop) box.scrollTop = row.offsetTop;
     else if (row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight)
       box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight;
+    if (hasApi()) Promise.resolve(window.pywebview.api.move_in_history(h.id, j - i)).catch(() => {});
+    return row;
+  }
+
+  // setas: sobe (-1) ou desce (+1) um vídeo
+  function moveRecent(id, delta, e) {
+    e.stopPropagation();
+    // o 2º clique de um duplo-clique cairia no vídeo que tomou o lugar deste e desfaria a troca
+    if (e.detail > 1) return;
+    const i = recent.findIndex(h => h.id === id), j = i + delta;
+    if (i < 0 || j < 0 || j >= recent.length) return;
+    const row = placeRecent(i, j);
+    // pelo teclado, o foco vai junto com o vídeo
     if (e.detail === 0) row.querySelectorAll('.r-mv')[delta < 0 ? 0 : 1].focus({ preventScroll: true });
-    try { await window.pywebview.api.move_in_history(id, delta); } catch {}
+  }
+
+  // ---------- arrastar um vídeo para outro lugar da lista (clicar, segurar e arrastar) ----------
+  // Vira arrasto quando o ponteiro anda alguns pixels com o botão apertado; antes disso é um
+  // clique comum (abre o vídeo). O vídeo segue o ponteiro, os outros abrem espaço para ele e,
+  // perto da borda de cima ou de baixo, a lista rola sozinha. Soltar grava a posição; Esc desiste.
+  const DRAG_FROM = 6;               // px que o ponteiro anda até virar arrasto
+  let drag = null, skipClick = false;
+
+  $('recentList').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.r-item');
+    if (!el || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button')) return;
+    e.preventDefault();              // sem selecionar texto nem arrastar a miniatura
+    drag = { el, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, on: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.y = e.clientY;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < DRAG_FROM) return;
+      startDrag();
+    }
+    layoutDrag();
+  });
+  document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pointerId) endDrag(true); });
+  document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pointerId) endDrag(false); });
+  window.addEventListener('blur', () => { if (drag) endDrag(false); });
+  $('recent').addEventListener('scroll', () => { if (drag && drag.on) layoutDrag(); });
+  // o clique que o navegador manda ao soltar um arrasto não abre o vídeo nem fecha a lista
+  document.addEventListener('click', e => {
+    if (skipClick) { skipClick = false; e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  function startDrag() {
+    drag.rows = [...$('recentList').children].map(el => ({ el, top: el.offsetTop, h: el.offsetHeight }));
+    drag.from = drag.to = drag.rows.findIndex(r => r.el === drag.el);
+    drag.scroll0 = $('recent').scrollTop;
+    drag.on = true;
+    try { drag.el.setPointerCapture(drag.pointerId); } catch {}   // segue mesmo fora da janela
+    drag.el.addEventListener('lostpointercapture', () => { if (drag && drag.on) endDrag(false); }, { once: true });
+    drag.el.classList.add('dragging');
+    $('recentList').classList.add('sorting');
+    document.body.classList.add('row-drag');
+    autoScroll();
+  }
+
+  // põe o vídeo arrastado sob o ponteiro (sem sair da lista) e abre espaço onde ele cairia
+  function layoutDrag() {
+    const rows = drag.rows, me = rows[drag.from], first = rows[0], last = rows[rows.length - 1];
+    const dy = Math.max(first.top - me.top, Math.min(last.top + last.h - me.top - me.h,
+      drag.y - drag.y0 + $('recent').scrollTop - drag.scroll0));
+    drag.el.style.transform = `translateY(${dy}px)`;
+    // descendo, troca de lugar com o vizinho quando a borda de baixo do vídeo arrastado passa do
+    // meio dele; subindo, quando a borda de cima passa (assim chega até a primeira e a última posição)
+    const top = me.top + dy, bottom = top + me.h;
+    let to = drag.from;
+    for (let k = drag.from + 1; k < rows.length && rows[k].top + rows[k].h / 2 < bottom; k++) to = k;
+    for (let k = drag.from - 1; k >= 0 && rows[k].top + rows[k].h / 2 > top; k--) to = k;
+    drag.to = to;
+    rows.forEach((r, k) => {
+      if (k === drag.from) return;
+      const shift = k > drag.from && k <= to ? -me.h : k < drag.from && k >= to ? me.h : 0;
+      r.el.style.transform = shift ? `translateY(${shift}px)` : '';
+    });
+  }
+
+  // perto da borda de cima ou de baixo da lista, ela rola sozinha (mais rápido quanto mais perto)
+  function autoScroll() {
+    if (!drag || !drag.on) return;
+    const box = $('recent'), r = box.getBoundingClientRect(), edge = 48;
+    const over = drag.y < r.top + edge ? drag.y - (r.top + edge) : drag.y > r.bottom - edge ? drag.y - (r.bottom - edge) : 0;
+    if (over) {
+      box.scrollTop += Math.sign(over) * Math.min(24, Math.max(2, Math.round(Math.abs(over) / 3)));
+      layoutDrag();                  // o vídeo arrastado acompanha já neste quadro
+    }
+    drag.raf = requestAnimationFrame(autoScroll);
+  }
+
+  function endDrag(drop) {
+    const d = drag;
+    drag = null;
+    if (!d || !d.on) return;         // nem virou arrasto: é um clique comum
+    cancelAnimationFrame(d.raf);
+    document.body.classList.remove('row-drag');
+    skipClick = true;
+    setTimeout(() => { skipClick = false; }, 0);
+    const settle = () => {
+      $('recentList').classList.remove('sorting');
+      d.el.classList.remove('dragging');
+      d.rows.forEach(r => { r.el.style.transform = ''; });
+    };
+    if (drop && d.to !== d.from) {
+      // a lista é refeita depois do clique que vem com o soltar (ele precisa achar a linha no
+      // lugar para ser ignorado); até lá as linhas ficam como estão, sem pular
+      setTimeout(() => { settle(); placeRecent(d.from, d.to); }, 0);
+    } else {
+      settle();
+    }
   }
 
   // ---------- sequência: quando um vídeo termina, toca o de baixo na lista de recentes ----------
@@ -669,6 +783,7 @@
   $('fullscreen').onclick = toggleFs;
   $('exitfs').onclick = toggleFs;
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && drag && drag.on) { endDrag(false); return; }   // desiste do arrasto
     if (e.key === 'Escape') { $('recent').hidden = true; $('dbPanel').hidden = true; }
     if (e.key === 'Escape' && document.body.classList.contains('fs')) toggleFs();
     if (e.key === 'F11') { e.preventDefault(); toggleFs(); }

@@ -36,9 +36,11 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
    falas somem e fica só o vídeo, com a legenda proporcional a ele. Aumente a janela para o
    menu e a lista voltarem.
 5. **Recentes** lista todos os vídeos guardados no banco de dados, sem limite, com o ponto onde
-   você parou (o total aparece no topo da lista); clique para continuar dali. Ao lado de cada
-   vídeo, as setas o sobem ou descem na lista (é essa a ordem da sequência do item 6) e o **×** o
-   tira da lista; a legenda e as palavras dele continuam no banco.
+   você parou (o total aparece no topo da lista); clique para continuar dali. Para mudar a ordem
+   (é a ordem da sequência do item 6), clique num vídeo, segure e arraste para cima ou para baixo:
+   os outros abrem espaço e, perto da borda, a lista rola sozinha; Esc desiste. As setas ao lado de
+   cada vídeo também o sobem ou descem uma posição. O **×** tira o vídeo da lista; a legenda e as
+   palavras dele continuam no banco.
 6. Quando um vídeo termina, o app toca o de baixo na lista de Recentes (marcado **a seguir**),
    de onde ele tinha parado, e assim por diante até o fim da lista. Um link novo entra no topo;
    um vídeo aberto pela lista fica no lugar dele, para a sequência seguir dali. Se um vídeo da

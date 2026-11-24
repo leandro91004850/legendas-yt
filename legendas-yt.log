@@ -389,3 +389,295 @@ server closed the connection unexpectedly
 2026-11-17 15:18:02,463 INFO Vídeo 7YkeXK7Hqio: 49 falas em en (auto) -> pt
 2026-11-17 15:18:57,576 INFO Vídeo D7PI-XoUOOk: 75 falas em en (auto) -> pt
 2026-11-17 15:20:01,721 INFO Vídeo 3Ev1PQEm7ns: 73 falas em en (auto) -> pt
+2026-11-17 15:21:09,028 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 15:21:11,385 INFO Banco de dados: dados de acesso trocados pela tela (leandro@201.87.244.240:5432/english)
+2026-11-17 15:21:11,685 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 15:21:12,099 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 15:43:41,727 INFO Vídeo 0J3vgcE5i2o: 78 falas em en (manual) -> pt; 78 já traduzidas no banco
+2026-11-17 15:43:52,614 INFO Vídeo zudbz4hOcbc: 54 falas em en (auto) -> pt; 54 já traduzidas no banco
+2026-11-17 15:47:05,750 INFO Vídeo 6RUIeX6UCT8: 50 falas em en (manual) -> pt; 50 já traduzidas no banco
+2026-11-17 15:51:51,947 INFO Vídeo JWdZEumNRmI: 59 falas em en (manual) -> pt; 59 já traduzidas no banco
+2026-11-17 15:55:44,967 INFO Vídeo CYiCjMOipn0: 102 falas em en (auto) -> pt; 102 já traduzidas no banco
+2026-11-17 16:13:25,117 INFO Vídeo 5HI_xFQWiYU: 61 falas em en (manual) -> pt; 61 já traduzidas no banco
+2026-11-17 16:17:03,746 INFO Vídeo 4N1iwQxiHrs: 43 falas em en (manual) -> pt; 43 já traduzidas no banco
+2026-11-17 16:18:02,646 INFO Vídeo ogoIxkPjRts: 82 falas em en (manual) -> pt
+2026-11-17 16:32:55,829 INFO Vídeo 1bG_zk6FwU0: 60 falas em en (manual) -> pt
+2026-11-17 16:37:07,611 INFO Vídeo tub93PAAO3k: 63 falas em en (auto) -> pt
+2026-11-17 16:41:36,604 INFO Vídeo JRDgihVDEko: 82 falas em en (auto) -> pt
+2026-11-17 16:43:30,534 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-17 16:43:43,059 INFO Vídeo Mbk18Cyimnc: 936 falas em en (auto) -> pt
+2026-11-17 16:43:57,569 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-17 16:43:58,682 INFO Vídeo C04k2Z58au0: 105 falas em en (auto) -> pt; 105 já traduzidas no banco
+2026-11-17 16:44:10,527 INFO Vídeo yM-XNq9ADlI: 420 falas em en (manual) -> pt
+2026-11-18 08:19:30,932 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-18 09:49:23,396 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [connection to server at "201.87.244.240", port 5432 failed: timeout expired]
+2026-11-18 09:49:34,196 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [connection to server at "201.87.244.240", port 5432 failed: timeout expired]
+2026-11-18 09:49:44,284 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 09:49:53,012 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 14:52:22,192 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [connection to server at "201.87.244.240", port 5432 failed: timeout expired]
+2026-11-18 14:52:41,340 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 14:53:10,939 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 14:53:23,669 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 14:53:32,451 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 14:53:34,023 INFO Vídeo yM-XNq9ADlI: 420 falas em en (manual) -> pt; 420 já traduzidas no banco
+2026-11-18 15:09:14,698 WARNING Legendas de Ep6RCEeMizU: AgeRestricted()
+2026-11-18 15:09:28,117 INFO Vídeo sXW5nKNEUxc: 2148 falas em en (auto) -> pt
+2026-11-18 15:09:29,309 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 15:11:29
+2026-11-18 15:09:33,627 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:36,831 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:40,070 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:43,372 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:46,412 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:49,399 INFO MyMemory (reserva): lote de 32 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:52,787 INFO MyMemory (reserva): lote de 32 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:55,917 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:09:58,792 INFO MyMemory (reserva): lote de 31 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:10:02,034 INFO MyMemory (reserva): lote de 32 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:10:04,014 INFO Vídeo sXW5nKNEUxc: 2148 falas em en (auto) -> pt; 313 já traduzidas no banco
+2026-11-18 15:10:04,966 INFO MyMemory (reserva): lote de 32 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:10:08,845 INFO MyMemory (reserva): lote de 32 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-18 15:10:10,185 INFO Vídeo sXW5nKNEUxc: 2148 falas em en (auto) -> pt; 345 já traduzidas no banco
+2026-11-18 15:10:10,200 WARNING MyMemory (reserva): a cota grátis do dia acabou; volta amanhã às 06:00
+2026-11-18 15:10:24,860 WARNING Legendas de Ep6RCEeMizU: AgeRestricted()
+2026-11-18 15:10:36,079 INFO Vídeo sXW5nKNEUxc: 2148 falas em en (auto) -> pt; 345 já traduzidas no banco
+2026-11-18 15:11:30,345 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 15:16:30
+2026-11-18 15:16:31,463 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 15:26:31
+2026-11-18 15:26:32,762 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 15:41:32
+2026-11-18 15:41:39,584 WARNING Google: enviei 31 falas e voltaram 30
+2026-11-18 15:41:41,372 INFO Google (itens): lote de 31 falas traduzido
+2026-11-18 15:41:49,621 WARNING Google: enviei 31 falas e voltaram 30
+2026-11-18 15:41:51,544 INFO Google (itens): lote de 31 falas traduzido
+2026-11-18 15:41:53,689 WARNING Google: enviei 31 falas e voltaram 29
+2026-11-18 15:41:55,441 INFO Google (itens): lote de 31 falas traduzido
+2026-11-18 15:41:57,520 WARNING Google: enviei 33 falas e voltaram 32
+2026-11-18 15:41:59,682 INFO Google (itens): lote de 33 falas traduzido
+2026-11-18 15:42:03,784 WARNING Google: enviei 33 falas e voltaram 31
+2026-11-18 15:42:05,587 INFO Google (itens): lote de 33 falas traduzido
+2026-11-18 15:42:11,654 WARNING Google: enviei 32 falas e voltaram 31
+2026-11-18 15:42:13,600 INFO Google (itens): lote de 32 falas traduzido
+2026-11-18 15:42:15,626 WARNING Google: enviei 32 falas e voltaram 31
+2026-11-18 15:42:17,557 INFO Google (itens): lote de 32 falas traduzido
+2026-11-18 15:43:03,375 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 15:45:03
+2026-11-18 15:45:03,706 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 15:50:03
+2026-11-18 15:50:04,821 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:00:04
+2026-11-18 15:52:58,782 INFO Vídeo sXW5nKNEUxc: 2148 falas em en (auto) -> pt; 1549 já traduzidas no banco
+2026-11-18 15:59:59,419 INFO Vídeo 3Ev1PQEm7ns: 73 falas em en (auto) -> pt
+2026-11-18 16:00:05,802 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:15:05
+2026-11-18 16:02:23,990 INFO Vídeo D7PI-XoUOOk: 75 falas em en (auto) -> pt
+2026-11-18 16:02:33,890 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 16:39:11,849 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 16:39:14,307 INFO Vídeo D7PI-XoUOOk: 75 falas em en (auto) -> pt
+2026-11-18 16:39:15,546 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:41:15
+2026-11-18 16:39:21,064 WARNING MyMemory (reserva): a cota grátis do dia acabou; volta amanhã às 06:00
+2026-11-18 16:39:43,135 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-18 16:41:16,291 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:46:16
+2026-11-18 16:57:55,649 INFO Vídeo 3Ev1PQEm7ns: 73 falas em en (auto) -> pt
+2026-11-18 17:02:07,986 INFO Vídeo 7YkeXK7Hqio: 49 falas em en (auto) -> pt
+2026-11-18 17:05:09,028 INFO Vídeo S_E2EHVxNAE: 43 falas em en (manual) -> pt; 43 já traduzidas no banco
+2026-11-18 17:24:56,041 INFO Vídeo Rs-4ERnJxbA: 75 falas em en (manual) -> pt; 75 já traduzidas no banco
+2026-11-18 17:33:17,350 INFO Vídeo uDeIZhuefrw: 46 falas em en (auto) -> pt; 46 já traduzidas no banco
+2026-11-18 17:36:53,803 INFO Vídeo ZiSsBhIUCB8: 45 falas em en (auto) -> pt; 45 já traduzidas no banco
+2026-11-18 17:40:46,409 INFO Vídeo go80KSAH4Pg: 56 falas em en (auto) -> pt; 56 já traduzidas no banco
+2026-11-18 17:45:11,685 INFO Vídeo fJ9rUzIMcZQ: 74 falas em en (manual) -> pt; 74 já traduzidas no banco
+2026-11-18 17:53:07,119 INFO Vídeo RtozEKxul04: 265 falas em en (auto) -> pt; 265 já traduzidas no banco
+2026-11-19 08:16:36,902 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 08:16:38,961 INFO Vídeo RtozEKxul04: 265 falas em en (auto) -> pt; 265 já traduzidas no banco
+2026-11-19 10:17:13,449 INFO Vídeo q72o7f_yzis: 820 falas em en (auto) -> pt
+2026-11-19 10:17:21,935 WARNING Google: enviei 37 falas e voltaram 36
+2026-11-19 10:17:22,032 INFO Google (itens): lote de 37 falas traduzido
+2026-11-19 10:17:28,472 WARNING Google: enviei 36 falas e voltaram 35
+2026-11-19 10:17:28,575 INFO Google (itens): lote de 36 falas traduzido
+2026-11-19 10:40:44,433 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-19 10:41:05,718 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 10:41:41,395 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-19 10:42:02,524 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 10:42:39,391 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-19 10:43:16,549 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 10:43:53,399 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-19 10:44:14,553 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 10:44:49,412 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-19 10:45:59,523 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 10:59:52,090 INFO Vídeo lJ7dWD_9SEw: 670 falas em en (auto) -> pt
+2026-11-19 11:28:06,720 INFO Vídeo sXW5nKNEUxc: 2148 falas em en (auto) -> pt; 1549 já traduzidas no banco
+2026-11-19 11:28:11,073 WARNING Google: enviei 32 falas e voltaram 31
+2026-11-19 11:28:11,634 INFO Google (itens): lote de 32 falas traduzido
+2026-11-19 11:28:16,564 WARNING Google: enviei 31 falas e voltaram 30
+2026-11-19 11:28:17,635 INFO Google (itens): lote de 31 falas traduzido
+2026-11-19 11:28:19,181 WARNING Google: enviei 31 falas e voltaram 30
+2026-11-19 11:28:19,673 INFO Google (itens): lote de 31 falas traduzido
+2026-11-19 11:28:27,420 INFO Vídeo 3Ev1PQEm7ns: 73 falas em en (auto) -> pt; 73 já traduzidas no banco
+2026-11-19 11:38:13,620 INFO Vídeo D7PI-XoUOOk: 75 falas em en (auto) -> pt; 75 já traduzidas no banco
+2026-11-19 11:41:51,120 INFO Vídeo 7YkeXK7Hqio: 49 falas em en (auto) -> pt; 49 já traduzidas no banco
+2026-11-19 12:03:13,945 INFO Vídeo S_E2EHVxNAE: 43 falas em en (manual) -> pt; 43 já traduzidas no banco
+2026-11-19 12:07:37,482 INFO Vídeo Rs-4ERnJxbA: 75 falas em en (manual) -> pt; 75 já traduzidas no banco
+2026-11-19 13:36:38,175 INFO Vídeo uDeIZhuefrw: 46 falas em en (auto) -> pt; 46 já traduzidas no banco
+2026-11-19 13:37:48,324 INFO Vídeo ohkDb6xNSas: 442 falas em en (auto) -> pt
+2026-11-19 13:37:58,065 WARNING Google: enviei 40 falas e voltaram 39
+2026-11-19 13:37:58,170 INFO Google (itens): lote de 40 falas traduzido
+2026-11-19 13:39:32,644 INFO Vídeo j2r2nDhTzO4: 45 falas em en (manual) -> pt
+2026-11-19 13:41:05,233 INFO Vídeo mh8MIp2FOhc: 63 falas em en (manual) -> pt
+2026-11-19 13:41:57,152 INFO Vídeo ErvgV4P6Fzc: 66 falas em en (manual) -> pt
+2026-11-19 15:36:09,436 INFO Vídeo ZiSsBhIUCB8: 45 falas em en (auto) -> pt; 45 já traduzidas no banco
+2026-11-19 15:41:07,764 INFO Vídeo go80KSAH4Pg: 56 falas em en (auto) -> pt; 56 já traduzidas no banco
+2026-11-19 15:45:33,006 INFO Vídeo fJ9rUzIMcZQ: 74 falas em en (manual) -> pt; 74 já traduzidas no banco
+2026-11-19 15:50:01,543 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-19 15:51:57,342 INFO Vídeo UF8uR6Z6KLc: 244 falas em en (manual) -> pt
+2026-11-19 15:52:01,551 INFO Vídeo VVHb0f-nx1Y: 2424 falas em en (auto) -> pt
+2026-11-19 15:52:06,435 INFO Vídeo 0J3vgcE5i2o: 78 falas em en (manual) -> pt
+2026-11-19 15:52:10,877 INFO Vídeo Kbj2Zss-5GY: 62 falas em en (manual) -> pt
+2026-11-19 15:52:15,842 INFO Vídeo 9OFpfTd0EIs: 64 falas em en (manual) -> pt
+2026-11-19 15:52:20,582 INFO Vídeo v2AC41dglnM: 70 falas em en (manual) -> pt
+2026-11-19 15:52:25,202 INFO Vídeo JPC0n_ml4kc: 66 falas em en (auto) -> pt
+2026-11-19 15:52:29,625 INFO Vídeo sjGl-pq4RxQ: 49 falas em en (auto) -> pt
+2026-11-19 15:52:34,230 INFO Vídeo AIBv2GEnXlc: 42 falas em en (manual) -> pt
+2026-11-19 15:52:38,871 INFO Vídeo 8SbUC-UaAxE: 69 falas em en (manual) -> pt
+2026-11-19 15:52:43,700 INFO Vídeo SECVGN4Bsgg: 42 falas em en (manual) -> pt
+2026-11-19 15:52:48,314 INFO Vídeo p3j2NYZ8FKs: 37 falas em en (auto) -> pt
+2026-11-19 15:52:53,615 INFO Vídeo zudbz4hOcbc: 54 falas em en (auto) -> pt
+2026-11-19 15:52:58,090 INFO Vídeo 6RUIeX6UCT8: 50 falas em en (manual) -> pt
+2026-11-19 15:53:03,123 INFO Vídeo JWdZEumNRmI: 59 falas em en (manual) -> pt
+2026-11-19 15:53:07,449 INFO Vídeo CYiCjMOipn0: 102 falas em en (auto) -> pt
+2026-11-19 15:53:12,190 INFO Vídeo 5HI_xFQWiYU: 61 falas em en (manual) -> pt
+2026-11-19 15:53:17,058 INFO Vídeo 4N1iwQxiHrs: 43 falas em en (manual) -> pt
+2026-11-19 15:53:22,074 INFO Vídeo ogoIxkPjRts: 82 falas em en (manual) -> pt
+2026-11-19 15:53:27,051 WARNING Legendas de 1bG_zk6FwU0: IpBlocked()
+2026-11-19 15:53:31,996 WARNING Legendas de tub93PAAO3k: IpBlocked()
+2026-11-19 15:53:36,513 WARNING Legendas de JRDgihVDEko: IpBlocked()
+2026-11-19 15:53:41,033 WARNING Legendas de Mbk18Cyimnc: IpBlocked()
+2026-11-19 15:53:45,647 WARNING Legendas de C04k2Z58au0: IpBlocked()
+2026-11-19 15:53:49,994 WARNING Legendas de dpS_wRUVNsk: IpBlocked()
+2026-11-19 15:53:54,871 WARNING Legendas de YlUKcNNmywk: IpBlocked()
+2026-11-19 15:53:59,797 WARNING Legendas de YqB8Dm65X18: IpBlocked()
+2026-11-19 15:54:04,786 WARNING Legendas de 3-MSlNVqzYY: IpBlocked()
+2026-11-19 15:54:09,582 WARNING Legendas de ieTH5lVhNaY: IpBlocked()
+2026-11-19 15:54:14,206 WARNING Legendas de iogAWecLa-E: IpBlocked()
+2026-11-19 15:54:19,779 WARNING Legendas de K6Qt23sY68Y: IpBlocked()
+2026-11-19 15:54:24,550 WARNING Legendas de yM-XNq9ADlI: IpBlocked()
+2026-11-19 15:57:27,171 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-19 17:36:22,518 INFO Vídeo JPC0n_ml4kc: 66 falas em en (auto) -> pt; 66 já traduzidas no banco
+2026-11-23 10:42:06,302 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-23 10:42:29,282 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-23 10:42:38,422 INFO Vídeo 1bG_zk6FwU0: 60 falas em en (manual) -> pt; 60 já traduzidas no banco
+2026-11-23 10:42:42,425 INFO Vídeo tub93PAAO3k: 63 falas em en (auto) -> pt; 63 já traduzidas no banco
+2026-11-23 10:42:47,278 INFO Vídeo JRDgihVDEko: 82 falas em en (auto) -> pt; 82 já traduzidas no banco
+2026-11-23 10:42:53,994 INFO Vídeo Mbk18Cyimnc: 936 falas em en (auto) -> pt
+2026-11-23 10:42:57,563 INFO Vídeo C04k2Z58au0: 105 falas em en (auto) -> pt; 105 já traduzidas no banco
+2026-11-23 10:43:03,407 INFO Vídeo dpS_wRUVNsk: 975 falas em en (auto) -> pt; 975 já traduzidas no banco
+2026-11-23 10:43:08,434 INFO Vídeo YlUKcNNmywk: 37 falas em en (manual) -> pt; 37 já traduzidas no banco
+2026-11-23 10:43:16,296 INFO Vídeo YqB8Dm65X18: 53 falas em en-GB (manual) -> pt; 53 já traduzidas no banco
+2026-11-23 10:43:23,438 INFO Vídeo 3-MSlNVqzYY: 586 falas em en-US (manual) -> pt
+2026-11-23 10:43:27,665 INFO Vídeo ieTH5lVhNaY: 489 falas em en (manual) -> pt
+2026-11-23 10:43:32,751 INFO Vídeo iogAWecLa-E: 729 falas em en (auto) -> pt
+2026-11-23 10:43:36,298 INFO Vídeo K6Qt23sY68Y: 66 falas em en (manual) -> pt; 66 já traduzidas no banco
+2026-11-23 10:43:41,362 INFO Vídeo yM-XNq9ADlI: 420 falas em en (manual) -> pt; 420 já traduzidas no banco
+2026-11-23 10:58:01,859 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-23 10:58:09,279 INFO Banco de dados: dados de acesso trocados pela tela (leandro@201.87.244.240:5432/english)
+2026-11-23 10:58:09,602 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-23 10:58:36,898 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-23 10:58:40,282 INFO Vídeo mh8MIp2FOhc: 63 falas em en (manual) -> pt; 63 já traduzidas no banco
+2026-11-23 11:04:29,640 INFO Vídeo j2r2nDhTzO4: 45 falas em en (manual) -> pt; 45 já traduzidas no banco
+2026-11-23 11:09:15,347 INFO Vídeo ohkDb6xNSas: 442 falas em en (auto) -> pt; 442 já traduzidas no banco
+2026-11-23 11:09:34,199 INFO Vídeo 3Ev1PQEm7ns: 73 falas em en (auto) -> pt; 73 já traduzidas no banco
+2026-11-23 11:17:07,252 INFO Vídeo S_E2EHVxNAE: 43 falas em en (manual) -> pt; 43 já traduzidas no banco
+2026-11-23 11:17:12,670 INFO Vídeo Rs-4ERnJxbA: 75 falas em en (manual) -> pt; 75 já traduzidas no banco
+2026-11-23 11:17:25,738 INFO Vídeo uDeIZhuefrw: 46 falas em en (auto) -> pt; 46 já traduzidas no banco
+2026-11-23 11:21:19,204 INFO Vídeo ZiSsBhIUCB8: 45 falas em en (auto) -> pt; 45 já traduzidas no banco
+2026-11-23 11:25:11,986 INFO Vídeo go80KSAH4Pg: 56 falas em en (auto) -> pt; 56 já traduzidas no banco
+2026-11-23 11:29:37,979 INFO Vídeo fJ9rUzIMcZQ: 74 falas em en (manual) -> pt; 74 já traduzidas no banco
+2026-11-23 11:35:37,800 INFO Vídeo RtozEKxul04: 265 falas em en (auto) -> pt; 265 já traduzidas no banco
+2026-11-23 11:45:04,756 INFO Vídeo UF8uR6Z6KLc: 244 falas em en (manual) -> pt; 244 já traduzidas no banco
+2026-11-23 15:12:15,319 INFO Vídeo 9OFpfTd0EIs: 64 falas em en (manual) -> pt; 64 já traduzidas no banco
+2026-11-23 15:17:10,514 INFO Vídeo v2AC41dglnM: 70 falas em en (manual) -> pt; 70 já traduzidas no banco
+2026-11-23 15:27:35,549 INFO Vídeo JPC0n_ml4kc: 66 falas em en (auto) -> pt; 66 já traduzidas no banco
+2026-11-23 15:28:15,660 INFO Vídeo sjGl-pq4RxQ: 49 falas em en (auto) -> pt; 49 já traduzidas no banco
+2026-11-23 15:33:07,343 INFO Vídeo AIBv2GEnXlc: 42 falas em en (manual) -> pt; 42 já traduzidas no banco
+2026-11-23 15:36:58,800 INFO Vídeo 8SbUC-UaAxE: 69 falas em en (manual) -> pt; 69 já traduzidas no banco
+2026-11-23 15:46:16,014 INFO Vídeo SECVGN4Bsgg: 42 falas em en (manual) -> pt; 42 já traduzidas no banco
+2026-11-23 15:49:44,419 INFO Vídeo p3j2NYZ8FKs: 37 falas em en (auto) -> pt; 37 já traduzidas no banco
+2026-11-23 15:53:39,064 INFO Vídeo zudbz4hOcbc: 54 falas em en (auto) -> pt; 54 já traduzidas no banco
+2026-11-23 15:56:52,129 INFO Vídeo 6RUIeX6UCT8: 50 falas em en (manual) -> pt; 50 já traduzidas no banco
+2026-11-23 16:05:25,184 INFO Vídeo InWr-BplfVc: 1620 falas em en (auto) -> pt
+2026-11-23 16:05:26,295 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:07:26
+2026-11-23 16:05:30,738 INFO MyMemory (reserva): lote de 34 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:34,040 INFO MyMemory (reserva): lote de 35 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:38,686 INFO MyMemory (reserva): lote de 40 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:41,783 INFO MyMemory (reserva): lote de 36 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:44,887 INFO MyMemory (reserva): lote de 35 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:48,037 INFO MyMemory (reserva): lote de 35 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:51,056 INFO MyMemory (reserva): lote de 35 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:54,246 INFO MyMemory (reserva): lote de 37 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:05:57,286 INFO MyMemory (reserva): lote de 35 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:06:00,241 INFO MyMemory (reserva): lote de 37 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:06:04,418 INFO MyMemory (reserva): lote de 36 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:06:07,633 INFO MyMemory (reserva): lote de 37 falas traduzido (Google: limite de uso atingido (HTTP 429))
+2026-11-23 16:06:09,115 WARNING MyMemory (reserva): a cota grátis do dia acabou; volta amanhã às 06:00
+2026-11-23 16:07:27,014 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:12:27
+2026-11-23 16:12:28,116 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:22:28
+2026-11-23 16:22:29,151 WARNING Google: limite de uso atingido (HTTP 429); nenhum pedido ao Google antes das 16:37:29
+2026-11-23 16:37:31,978 WARNING Google: enviei 35 falas e voltaram 34
+2026-11-23 16:37:33,435 INFO Google (itens): lote de 35 falas traduzido
+2026-11-23 16:38:09,845 WARNING Google: enviei 35 falas e voltaram 34
+2026-11-23 16:38:11,428 INFO Google (itens): lote de 35 falas traduzido
+2026-11-23 16:38:33,914 WARNING Google: enviei 37 falas e voltaram 35
+2026-11-23 16:38:35,463 INFO Google (itens): lote de 37 falas traduzido
+2026-11-24 08:35:49,001 WARNING Banco de dados (leandro@201.87.244.240:5432/english): Sem conexão com o PostgreSQL em 201.87.244.240:5432: o servidor está ligado? Confira o servidor e a porta. Os dados não estão sendo salvos. [server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.]
+2026-11-24 08:36:23,320 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-24 09:09:38,320 INFO Vídeo ErvgV4P6Fzc: 66 falas em en (manual) -> pt; 66 já traduzidas no banco
+2026-11-24 10:27:36,759 INFO Vídeo lJ7dWD_9SEw: 670 falas em en (auto) -> pt; 670 já traduzidas no banco
+2026-11-24 10:51:00,260 INFO Vídeo q72o7f_yzis: 820 falas em en (auto) -> pt; 820 já traduzidas no banco
+2026-11-24 14:05:52,866 INFO Vídeo gEDsD4REFdU: 619 falas em en (auto) -> pt
+2026-11-24 14:30:36,246 INFO Vídeo FPsUIuKo6M8: 128 falas em en-US (manual) -> pt
+2026-11-24 14:34:10,572 WARNING Legendas de l11igT79gQI: VideoUnplayable()
+2026-11-24 14:34:50,357 WARNING Legendas de CQvc7zmTxU4: VideoUnplayable()
+2026-11-24 15:58:26,218 INFO Banco de dados conectado: leandro@201.87.244.240:5432/english
+2026-11-24 15:58:28,492 INFO Vídeo gEDsD4REFdU: 619 falas em en (auto) -> pt; 619 já traduzidas no banco
