@@ -14,7 +14,7 @@ Tabelas
   videos               um por vídeo do YouTube: título e canal
   recentes             a lista "Recentes", na ordem da tela, com onde cada vídeo parou: todos os
                        vídeos, menos os tirados da lista com × (esses continuam em videos)
-  preferencias         tamanho da legenda e o que mostrar sobre o vídeo
+  preferencias         tamanho da legenda, o que mostrar sobre o vídeo e o que a janela pequena mostra
   legendas             faixas de legenda baixadas: idioma, se é automática, idioma da tradução
   legendas_escolhidas  que faixa cada opção do seletor de idioma (auto, en, pt) abriu em cada vídeo
   frases               as falas de cada legenda: início, duração, texto original e tradução

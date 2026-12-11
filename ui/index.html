@@ -133,8 +133,36 @@
   #exitfs:hover { opacity: 1; }
   body.fs #exitfs { display: block; }
 
-  /* Janela pequena (abaixo de uns 720×460, o antigo tamanho mínimo): só o vídeo, sem o menu e
-     sem a lista de falas; aumentar a janela traz os dois de volta. A legenda sobre o vídeo
+  /* "Só legenda" na janela pequena: 3 falas (a anterior, a atual e a seguinte) no lugar do vídeo.
+     O painel cobre o vídeo, que continua tocando por baixo, do mesmo tamanho. A fala atual fica
+     no meio; as outras usam o espaço que sobra em cima e embaixo e são cortadas se não couberem.
+     Letra: a da altura e da largura da janela, no máximo o tamanho escolhido em A−/A+. */
+  #lyrics { display: none; position: absolute; inset: 0; z-index: 2; flex-direction: column; gap: .3em;
+    padding: 8px 10px; overflow: hidden; background: var(--bg); text-align: center; line-height: 1.25;
+    font-size: min(var(--sub-size), max(12px, min(9vh, 6vw))); }
+  #lyrics .ly { flex: none; padding: .15em .6em; border-radius: 6px; cursor: pointer; }
+  #lyrics .ly:hover { background: #1f1f24; }
+  #lyrics .slot { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex;
+    flex-direction: column; font-size: .8em; opacity: .55; }
+  #lyrics .prev { justify-content: flex-end;
+    -webkit-mask-image: linear-gradient(transparent, #000 1.2em); mask-image: linear-gradient(transparent, #000 1.2em); }
+  #lyrics .next { -webkit-mask-image: linear-gradient(#000 calc(100% - 1.2em), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 1.2em), transparent); }
+  #lyrics .cur.on { background: #2a2614; box-shadow: inset 3px 0 var(--accent); }
+  #lyrics .ly.none { cursor: default; background: none; }
+  #lyrics .x { color: var(--accent); }
+  #lyrics .o:empty, #lyrics .x:empty { display: none; }
+  #lyMsg { display: none; margin: auto; max-width: 32em; font-size: 13px; color: var(--muted); }
+  #lyMsg.err { color: #ff7a70; }
+  #lyrics.msg .slot, #lyrics.msg .cur { display: none; }
+  #lyrics.msg #lyMsg { display: block; }
+  /* na janela pequena, troca entre vídeo e legenda; aparece com o mouse sobre a janela */
+  #compactBtn { display: none; position: absolute; top: 8px; right: 8px; z-index: 6; padding: 3px 10px;
+    border-radius: 14px; font-size: 12px; background: rgba(24,24,27,.85); opacity: 0; transition: opacity .15s; }
+
+  /* Janela pequena (abaixo de uns 720×460, o antigo tamanho mínimo): sem o menu e sem a lista de
+     falas, fica só o vídeo ou só a legenda, como escolhido em "Janela pequena" no menu (ou no
+     botão do canto); aumentar a janela traz o menu e a lista de volta. A legenda sobre o vídeo
      acompanha o tamanho dele (6,5% da altura, no máximo o tamanho escolhido em A−/A+). */
   @media (max-width: 700px), (max-height: 420px) {
     header, aside { display: none; }
@@ -142,6 +170,10 @@
     #subs span { padding: 1px 8px; }
     #empty .when-full { display: none; }
     #empty .when-compact { display: block; }
+    body.compact-subs #lyrics { display: flex; }
+    #compactBtn { display: block; }
+    body:hover #compactBtn { opacity: .6; }
+    #compactBtn:hover, #compactBtn:focus-visible { opacity: 1; }
   }
 </style>
 </head>
@@ -159,6 +191,10 @@
     <option value="both">Original + tradução</option>
     <option value="tr">Só tradução</option>
     <option value="orig">Só original</option>
+  </select>
+  <select id="compact" title="O que fica na tela quando a janela é pequena e o menu some. Só legenda: 3 falas (a anterior, a atual e a seguinte); clique numa fala para ir até ela, e a barra de espaço pausa.">
+    <option value="video">Janela pequena: só vídeo</option>
+    <option value="subs">Janela pequena: só legenda</option>
   </select>
   <div class="group">
     <button id="smaller" title="Diminuir legenda">A−</button>
@@ -217,6 +253,13 @@
         <span class="when-compact">Aumente a janela para ver o menu.</span></div>
       <div id="subs"><span id="sub-orig"></span><span id="sub-tr"></span></div>
     </div>
+    <div id="lyrics">
+      <div class="slot prev"><div class="ly"><div class="o"></div><div class="x"></div></div></div>
+      <div class="ly cur"><div class="o"></div><div class="x"></div></div>
+      <div class="slot next"><div class="ly"><div class="o"></div><div class="x"></div></div></div>
+      <div id="lyMsg"></div>
+    </div>
+    <button id="compactBtn"></button>
     <button id="exitfs">Sair da tela cheia</button>
   </section>
   <aside>
@@ -232,15 +275,21 @@
   let player = null, apiReady = false, pending = null, currentId = null;
   let recent = [], lastProgressAt = 0;
   let autoNext = false, nextHint = null, advancing = false;   // sequência: ver playNext()
-  let job = 0, cues = [], tr = [], cur = -1, translatedCount = 0, meta = null;
-  let show = 'both', subSize = 26;     // preferências: o Python guarda e devolve em loadPrefs()
+  // cur: a fala que está passando (-1 entre uma fala e outra); started: a última que começou
+  let job = 0, cues = [], tr = [], cur = -1, started = -1, translatedCount = 0, meta = null;
+  // preferências: o Python guarda e devolve em loadPrefs(). compact: o que a janela pequena
+  // mostra, só o vídeo ('video') ou só a legenda, 3 falas ('subs')
+  let show = 'both', subSize = 26, compact = 'video';
   let userScrolledAt = 0, lastFocusAt = 0, lastReq = { key: '', at: 0 };
+  let statusJob = 0;                     // o pedido (vídeo aberto) de que fala a mensagem de #status
 
   // ---------- status ----------
-  function setStatusText(msg, err) {
+  function setStatusText(msg, err, j = job) {
+    statusJob = j;
     $('status').textContent = msg || '';
     $('status').title = msg || '';
     $('status').classList.toggle('err', !!err);
+    renderLyrics();                      // sem legenda ainda, a janela pequena mostra o motivo
   }
 
   // erro do player fica num lugar próprio: as mensagens da tradução em #status não o apagam.
@@ -248,6 +297,7 @@
   function setPlayerError(msg) {
     $('playerError').textContent = msg || '';
     $('playerError').title = msg || '';
+    renderLyrics();
   }
 
   // ---------- player ----------
@@ -321,7 +371,7 @@
   }
 
   function reset() {
-    cues = []; tr = []; cur = -1; translatedCount = 0; meta = null;
+    cues = []; tr = []; cur = -1; started = -1; translatedCount = 0; meta = null;
     $('list').innerHTML = '';
     $('sideHead').textContent = 'Falas do vídeo — clique para pular';
     render();
@@ -626,7 +676,7 @@
   }
 
   const app = {
-    setStatus(j, msg, err) { if (j >= job) setStatusText(msg, err); },
+    setStatus(j, msg, err) { if (j >= job) setStatusText(msg, err, j); },
 
     // banco de dados não configurado ou fora do ar: o app funciona, mas não guarda nada.
     // O aviso e o ponto vermelho no botão do banco abrem a configuração.
@@ -641,7 +691,9 @@
       meta = m; cues = m.cues; tr = new Array(cues.length).fill(null); translatedCount = 0;
       $('sideHead').textContent = `${m.sourceName}${m.generated ? ' (legenda automática)' : ''} → ${m.targetName} · ${cues.length} falas`;
       buildList();
-      cur = -1; tick();
+      cur = -1; started = -1;
+      render();                          // as primeiras falas, até o player dizer onde o vídeo está
+      tick();
     },
 
     onTranslations(j, pairs) {
@@ -689,13 +741,18 @@
       window.pywebview.api.focus(job, here);
     }
 
-    if (idx === cur) return;
-    const items = $('list').children;
-    if (items[cur]) items[cur].classList.remove('active');
-    cur = idx;
-    if (items[cur]) {
-      items[cur].classList.add('active');
-      if (Date.now() - userScrolledAt > 4000) items[cur].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // a última que começou também conta: entre duas falas, as 3 da janela pequena seguem o vídeo
+    // (ex.: pulou de um silêncio para outro)
+    if (idx === cur && last === started) return;
+    started = last;
+    if (idx !== cur) {
+      const items = $('list').children;
+      if (items[cur]) items[cur].classList.remove('active');
+      cur = idx;
+      if (items[cur]) {
+        items[cur].classList.add('active');
+        if (Date.now() - userScrolledAt > 4000) items[cur].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
     }
     render();
   }
@@ -707,7 +764,40 @@
     const trans = c ? (tr[cur] ?? '…') : '';
     $('sub-orig').textContent = show === 'tr' ? '' : orig;
     $('sub-tr').textContent = show === 'orig' ? '' : trans;
+    renderLyrics();
   }
+
+  // ---------- janela pequena com só a legenda: a fala anterior, a atual e a seguinte ----------
+  // A do meio é a última que começou (destacada enquanto está passando; antes da primeira fala,
+  // a primeira). Segue o "Original + tradução / Só tradução / Só original" do menu. Sem falas
+  // para mostrar, aparece o motivo: erro do player, legenda sendo buscada ou com erro (só o erro
+  // do vídeo aberto agora: o de um vídeo anterior não aparece enquanto este carrega).
+  function renderLyrics() {
+    const box = $('lyrics'), st = $('status');
+    let msg = $('playerError').textContent, bad = !!msg;
+    if (!msg && !cues.length) {
+      bad = statusJob >= job && st.classList.contains('err') && !!st.textContent;
+      msg = bad ? st.textContent : currentId ? 'Buscando a legenda…' : 'Aumente a janela para ver o menu.';
+    }
+    box.classList.toggle('msg', !!msg);
+    $('lyMsg').textContent = msg;
+    $('lyMsg').classList.toggle('err', bad);
+    const a = Math.max(started, 0);
+    box.querySelectorAll('.ly').forEach((el, k) => {
+      const i = a - 1 + k, c = msg ? null : cues[i];
+      el.dataset.i = c ? i : -1;
+      el.classList.toggle('none', !c);
+      el.querySelector('.o').textContent = c && show !== 'tr' ? c.text : '';
+      el.querySelector('.x').textContent = c && show !== 'orig' ? (tr[i] ?? '…') : '';
+    });
+    box.querySelector('.cur').classList.toggle('on', !msg && cur >= 0);
+  }
+
+  // clicar numa das 3 falas vai até ela, como na lista de falas
+  $('lyrics').onclick = e => {
+    const el = e.target.closest('.ly'), c = el && cues[+el.dataset.i];
+    if (c && player && player.seekTo) { player.seekTo(c.start, true); player.playVideo(); }
+  };
 
   function buildList() {
     const frag = document.createDocumentFragment();
@@ -744,6 +834,20 @@
   applySize();
   $('show').value = show;
 
+  // o que a janela pequena mostra: o seletor do menu e o botão do canto (o menu some nela)
+  function applyCompact() {
+    const subs = compact === 'subs';
+    document.body.classList.toggle('compact-subs', subs);
+    $('compact').value = compact;
+    $('compactBtn').textContent = subs ? 'Só vídeo' : 'Só legenda';
+    $('compactBtn').title = subs ? 'Mostrar o vídeo no lugar da legenda'
+                                 : 'Mostrar só a legenda (3 falas) no lugar do vídeo';
+  }
+  applyCompact();
+  renderLyrics();
+
+  function setCompact(value) { compact = value; applyCompact(); savePref('compact', compact); }
+
   // preferências ficam no banco de dados (o localStorage é apagado ao fechar: o WebView roda em modo privado)
   function savePref(key, value) { if (hasApi()) window.pywebview.api.set_pref(key, value); }
 
@@ -752,6 +856,15 @@
     try { p = (await window.pywebview.api.prefs()) || {}; } catch {}
     if (Number.isInteger(p.subSize)) { subSize = Math.min(64, Math.max(14, p.subSize)); applySize(); }
     if (['both', 'tr', 'orig'].includes(p.show)) { show = p.show; $('show').value = show; render(); }
+    if (['video', 'subs'].includes(p.compact)) { compact = p.compact; applyCompact(); }
+  }
+
+  // barra de espaço: pausa e continua o vídeo (na janela pequena com só a legenda, ele não aparece)
+  function togglePlay() {
+    if (!player || !player.getPlayerState) return;
+    const st = player.getPlayerState();
+    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) player.pauseVideo();
+    else player.playVideo();
   }
 
   $('open').onclick = () => openVideo();
@@ -771,6 +884,10 @@
   $('url').addEventListener('paste', () => setTimeout(openVideo, 0));
   $('source').onchange = () => { if (currentId) openVideo(); };
   $('show').onchange = e => { show = e.target.value; savePref('show', show); render(); };
+  $('compact').onchange = e => setCompact(e.target.value);
+  // o clique não deixa o foco no botão: senão a barra de espaço o apertaria de novo, em vez de pausar
+  $('compactBtn').onmousedown = e => e.preventDefault();
+  $('compactBtn').onclick = () => setCompact(compact === 'subs' ? 'video' : 'subs');
   $('smaller').onclick = () => { subSize = Math.max(14, subSize - 2); applySize(); savePref('subSize', subSize); };
   $('bigger').onclick = () => { subSize = Math.min(64, subSize + 2); applySize(); savePref('subSize', subSize); };
   $('toggleSide').onclick = () => document.body.classList.toggle('no-side');
@@ -787,6 +904,11 @@
     if (e.key === 'Escape') { $('recent').hidden = true; $('dbPanel').hidden = true; }
     if (e.key === 'Escape' && document.body.classList.contains('fs')) toggleFs();
     if (e.key === 'F11') { e.preventDefault(); toggleFs(); }
+    // espaço pausa e continua, menos quando o foco está num campo ou botão (lá ele é do campo)
+    if (e.key === ' ' && !e.repeat && !(e.target.closest && e.target.closest('input, select, textarea, button'))) {
+      e.preventDefault();
+      togglePlay();
+    }
   });
 
   // vídeo passado pela linha de comando (?u=...); sem ele, reabre o último vídeo assistido, parado
