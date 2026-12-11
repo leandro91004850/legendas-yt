@@ -46,7 +46,8 @@ BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 UI_DIR = BASE_DIR / "ui"
 PREFERRED_PORT = 8765      # porta preferida da interface (se estiver ocupada, usa outra)
 # Tamanho mínimo da janela. Abaixo de uns 720×460 a interface esconde o menu e a lista de falas
-# e mostra só o vídeo (ui/index.html, @media no fim do <style>).
+# e mostra só o vídeo ou só a legenda (3 falas), como o usuário escolher (ui/index.html, @media
+# no fim do <style>).
 MIN_WINDOW = (320, 200)
 CHUNK_CHARS = 1200         # tamanho de cada lote enviado ao tradutor
 CHUNK_LINES = 40
@@ -174,7 +175,7 @@ def friendly_error(exc: Exception) -> str:
 # arquivos ficam onde estão).
 # --------------------------------------------------------------------------- #
 HISTORY_SAVE_EVERY = 15  # segundos entre gravações da posição do vídeo
-PREF_KEYS = ("subSize", "show")  # tamanho da legenda; o que mostrar sobre o vídeo
+PREF_KEYS = ("subSize", "show", "compact")  # tamanho da legenda; o que mostrar sobre o vídeo; e na janela pequena
 STARTUP_WAIT = 10        # segundos que a interface espera o banco responder na abertura
 
 
@@ -200,7 +201,8 @@ def read_json(path: Path, default):
 
 
 class Prefs:
-    """Preferências da interface: {subSize: int, show: "both" | "tr" | "orig"}.
+    """Preferências da interface: {subSize: int, show: "both" | "tr" | "orig",
+    compact: "video" | "subs" (a janela pequena mostra só o vídeo ou só a legenda)}.
     Ficam na memória e no banco (tabela preferencias)."""
 
     def __init__(self, db: Banco):

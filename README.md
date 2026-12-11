@@ -33,8 +33,14 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
 4. Extras: A−/A+ (tamanho da legenda), "Só tradução"/"Só original",
    ☰ lista de falas (clique para pular até a fala), ⛶ tela cheia com legendas (Esc sai).
    A janela pode ficar bem pequena (até 320×200): abaixo de uns 720×460, o menu e a lista de
-   falas somem e fica só o vídeo, com a legenda proporcional a ele. Aumente a janela para o
-   menu e a lista voltarem.
+   falas somem e fica, como escolhido em **Janela pequena** no menu:
+   - **só vídeo**: o vídeo, com a legenda proporcional a ele;
+   - **só legenda**: três falas no lugar do vídeo, que continua tocando escondido: a anterior,
+     a atual (destacada, no meio) e a seguinte. Clique numa fala para ir até ela; a barra de
+     espaço pausa e continua o vídeo.
+
+   Com o mouse sobre a janela pequena, o botão no canto de cima troca entre vídeo e legenda.
+   Aumente a janela para o menu e a lista voltarem.
 5. **Recentes** lista todos os vídeos guardados no banco de dados, sem limite, com o ponto onde
    você parou (o total aparece no topo da lista); clique para continuar dali. Para mudar a ordem
    (é a ordem da sequência do item 6), clique num vídeo, segure e arraste para cima ou para baixo:
@@ -47,7 +53,8 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
    sequência não puder tocar (ex.: o dono não permite reprodução fora do YouTube), o app pula
    para o seguinte.
 7. Ao abrir o app de novo, ele volta no último vídeo assistido, parado onde estava,
-   com o mesmo tamanho de legenda e o mesmo modo (original, tradução ou os dois).
+   com o mesmo tamanho de legenda, o mesmo modo (original, tradução ou os dois) e o mesmo
+   modo da janela pequena (só vídeo ou só legenda).
    O histórico e essas preferências ficam no banco de dados.
 
 ## Banco de dados (PostgreSQL)
@@ -90,7 +97,7 @@ sozinho.
 |---|---|
 | `videos` | um por vídeo do YouTube: título e canal |
 | `recentes` | a lista Recentes, na ordem da tela, com onde cada vídeo parou: todos os vídeos, menos os tirados com × |
-| `preferencias` | tamanho da legenda e o que mostrar sobre o vídeo |
+| `preferencias` | tamanho da legenda, o que mostrar sobre o vídeo e o que a janela pequena mostra |
 | `legendas` | as faixas de legenda baixadas: idioma, se é automática, idioma da tradução |
 | `legendas_escolhidas` | que faixa cada opção do seletor de idioma abriu em cada vídeo |
 | `frases` | as falas: início, duração, texto original e tradução |
