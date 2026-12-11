@@ -36,8 +36,8 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
    falas somem e fica, como escolhido em **Janela pequena** no menu:
    - **só vídeo**: o vídeo, com a legenda proporcional a ele;
    - **só legenda**: três falas no lugar do vídeo, que continua tocando escondido: a anterior,
-     a atual (destacada, no meio) e a seguinte. Clique numa fala para ir até ela; a barra de
-     espaço pausa e continua o vídeo.
+     a atual (destacada, no meio) e a seguinte, que deslizam suavemente quando a fala muda.
+     Clique numa fala para ir até ela; a barra de espaço pausa e continua o vídeo.
 
    Com o mouse sobre a janela pequena, o botão no canto de cima troca entre vídeo e legenda.
    Aumente a janela para o menu e a lista voltarem.

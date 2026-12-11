@@ -135,26 +135,29 @@
 
   /* "Só legenda" na janela pequena: 3 falas (a anterior, a atual e a seguinte) no lugar do vídeo.
      O painel cobre o vídeo, que continua tocando por baixo, do mesmo tamanho. A fala atual fica
-     no meio; as outras usam o espaço que sobra em cima e embaixo e são cortadas se não couberem.
+     no meio, e as vizinhas, menores e apagadas, logo acima e logo abaixo dela; o que não couber
+     é cortado, com a ponta esmaecendo. Na troca de fala as linhas deslizam (ver renderLyrics).
      Letra: a da altura e da largura da janela, no máximo o tamanho escolhido em A−/A+. */
-  #lyrics { display: none; position: absolute; inset: 0; z-index: 2; flex-direction: column; gap: .3em;
+  #lyrics { display: none; position: absolute; inset: 0; z-index: 2; flex-direction: column;
     padding: 8px 10px; overflow: hidden; background: var(--bg); text-align: center; line-height: 1.25;
     font-size: min(var(--sub-size), max(12px, min(9vh, 6vw))); }
-  #lyrics .ly { flex: none; padding: .15em .6em; border-radius: 6px; cursor: pointer; }
-  #lyrics .ly:hover { background: #1f1f24; }
-  #lyrics .slot { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex;
-    flex-direction: column; font-size: .8em; opacity: .55; }
-  #lyrics .prev { justify-content: flex-end;
-    -webkit-mask-image: linear-gradient(transparent, #000 1.2em); mask-image: linear-gradient(transparent, #000 1.2em); }
-  #lyrics .next { -webkit-mask-image: linear-gradient(#000 calc(100% - 1.2em), transparent);
-    mask-image: linear-gradient(#000 calc(100% - 1.2em), transparent); }
-  #lyrics .cur.on { background: #2a2614; box-shadow: inset 3px 0 var(--accent); }
-  #lyrics .ly.none { cursor: default; background: none; }
+  #lyTrack { position: absolute; inset: 8px 10px; overflow: hidden; --fade-top: 1.2em; --fade-bottom: 1.2em;
+    -webkit-mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+    mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); }
+  /* cada fala é uma linha solta, posta no lugar pelo script só com transform (translateY até a
+     posição e scale para as vizinhas, menores): a troca fica fluida, sem a letra mudar de tamanho
+     aos saltos nem quebrar a linha em outro ponto no meio do caminho */
+  #lyrics .ly { position: absolute; top: 0; left: 0; right: 0; padding: .15em .6em; border-radius: 6px;
+    cursor: pointer; opacity: 0; transform-origin: 50% 0; box-shadow: inset 0 0 transparent;
+    transition: transform .55s cubic-bezier(.4, 0, .2, 1), opacity .45s ease, background-color .3s, box-shadow .3s; }
+  #lyrics .ly:hover { background-color: #1f1f24; }
+  #lyrics .ly.on { background-color: #2a2614; box-shadow: inset 3px 0 var(--accent); }
+  #lyrics .ly.out { pointer-events: none; }             /* saindo da tela */
+  #lyTrack.instant .ly { transition: none; }            /* janela mudou de tamanho: direto para o lugar */
   #lyrics .x { color: var(--accent); }
   #lyrics .o:empty, #lyrics .x:empty { display: none; }
   #lyMsg { display: none; margin: auto; max-width: 32em; font-size: 13px; color: var(--muted); }
   #lyMsg.err { color: #ff7a70; }
-  #lyrics.msg .slot, #lyrics.msg .cur { display: none; }
   #lyrics.msg #lyMsg { display: block; }
   /* na janela pequena, troca entre vídeo e legenda; aparece com o mouse sobre a janela */
   #compactBtn { display: none; position: absolute; top: 8px; right: 8px; z-index: 6; padding: 3px 10px;
@@ -254,9 +257,7 @@
       <div id="subs"><span id="sub-orig"></span><span id="sub-tr"></span></div>
     </div>
     <div id="lyrics">
-      <div class="slot prev"><div class="ly"><div class="o"></div><div class="x"></div></div></div>
-      <div class="ly cur"><div class="o"></div><div class="x"></div></div>
-      <div class="slot next"><div class="ly"><div class="o"></div><div class="x"></div></div></div>
+      <div id="lyTrack"></div>
       <div id="lyMsg"></div>
     </div>
     <button id="compactBtn"></button>
@@ -692,8 +693,8 @@
       $('sideHead').textContent = `${m.sourceName}${m.generated ? ' (legenda automática)' : ''} → ${m.targetName} · ${cues.length} falas`;
       buildList();
       cur = -1; started = -1;
-      render();                          // as primeiras falas, até o player dizer onde o vídeo está
-      tick();
+      tick();                            // já no ponto do vídeo: as 3 falas não deslizam desde o começo
+      render();                          // sem o player ainda: as primeiras falas
     },
 
     onTranslations(j, pairs) {
@@ -772,8 +773,15 @@
   // a primeira). Segue o "Original + tradução / Só tradução / Só original" do menu. Sem falas
   // para mostrar, aparece o motivo: erro do player, legenda sendo buscada ou com erro (só o erro
   // do vídeo aberto agora: o de um vídeo anterior não aparece enquanto este carrega).
+  // Cada fala é uma linha que fica na tela enquanto for uma das 3, e a troca desliza: a seguinte
+  // sobe para o meio crescendo, a do meio sobe e encolhe, a anterior sai por cima no mesmo
+  // embalo e a nova entra por baixo (voltando, o contrário; num pulo longe, as 3 chegam rolando).
+  const LY_SIDE = .8, LY_DIM = .55;      // tamanho e opacidade das falas vizinhas
+  const lyRows = new Map();              // índice da fala -> linha (também as que estão saindo)
+  let lyCues = null, lyMid = -1;         // de que lista são as linhas e qual fala está no meio
+
   function renderLyrics() {
-    const box = $('lyrics'), st = $('status');
+    const box = $('lyrics'), st = $('status'), track = $('lyTrack');
     let msg = $('playerError').textContent, bad = !!msg;
     if (!msg && !cues.length) {
       bad = statusJob >= job && st.classList.contains('err') && !!st.textContent;
@@ -782,16 +790,111 @@
     box.classList.toggle('msg', !!msg);
     $('lyMsg').textContent = msg;
     $('lyMsg').classList.toggle('err', bad);
-    const a = Math.max(started, 0);
-    box.querySelectorAll('.ly').forEach((el, k) => {
-      const i = a - 1 + k, c = msg ? null : cues[i];
-      el.dataset.i = c ? i : -1;
-      el.classList.toggle('none', !c);
-      el.querySelector('.o').textContent = c && show !== 'tr' ? c.text : '';
-      el.querySelector('.x').textContent = c && show !== 'orig' ? (tr[i] ?? '…') : '';
-    });
-    box.querySelector('.cur').classList.toggle('on', !msg && cur >= 0);
+    if (msg || cues !== lyCues) clearLyrics();      // outro vídeo: começa do zero, sem deslizar
+    if (msg) return;
+    lyCues = cues;
+    const a = Math.max(started, 0), from = lyMid;
+    lyMid = a;
+    const fresh = [], going = [], was = new Map();   // was: onde estavam as linhas que ficam
+    for (const i of [a - 1, a, a + 1]) {
+      if (!cues[i]) continue;
+      let el = lyRows.get(i);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'ly';
+        el.dataset.i = i;
+        el.innerHTML = '<div class="o"></div><div class="x"></div>';
+        track.appendChild(el);
+        lyRows.set(i, el);
+        fresh.push(el);
+      } else if (el.classList.contains('out')) {     // estava saindo e voltou
+        el.classList.remove('out');
+        clearTimeout(el.dropTimer);
+      } else if (el.pos) was.set(el, el.pos.y);
+      el.querySelector('.o').textContent = show !== 'tr' ? cues[i].text : '';
+      el.querySelector('.x').textContent = show !== 'orig' ? (tr[i] ?? '…') : '';
+      el.classList.toggle('on', i === a && cur >= 0);
+    }
+    for (const [i, el] of lyRows) {
+      if (Math.abs(i - a) <= 1 || el.classList.contains('out')) continue;
+      el.classList.add('out');
+      el.classList.remove('on');
+      el.dropTimer = setTimeout(() => dropRow(i, el), 600);
+      going.push([i, el]);
+    }
+    if (!track.clientHeight) {                      // painel escondido: placeLyrics() arruma quando aparecer
+      going.forEach(([i, el]) => dropRow(i, el));
+      return;
+    }
+    const to = layoutLyrics();
+    // quanto a lista andou (pela do meio, ou outra que ficou): a linha que entra vem de onde
+    // estaria antes, e a que sai segue no mesmo embalo; num pulo longe, rola 40% do painel
+    const mid = lyRows.get(a), ref = was.has(mid) ? mid : was.keys().next().value;
+    let d = 0;
+    if (ref) d = to.get(ref).y - was.get(ref);
+    else if (from >= 0 && from !== a) d = (a > from ? -.4 : .4) * track.clientHeight;
+    for (const el of fresh) {
+      const p = to.get(el);
+      el.style.transition = 'none';
+      moveRow(el, p.y - d, p.s, 0);
+    }
+    if (fresh.length) {
+      void track.offsetHeight;                      // as novas partem desse ponto
+      fresh.forEach(el => { el.style.transition = ''; });
+    }
+    for (const [i, el] of going) {
+      if (el.pos) moveRow(el, el.pos.y + d, el.pos.s, 0); else dropRow(i, el);
+    }
+    for (const [el, p] of to) moveRow(el, p.y, p.s, p.o);
   }
+
+  // onde fica cada linha: a do meio centrada (no alto, se não couber) e as vizinhas, encolhidas,
+  // logo acima e logo abaixo dela. As pontas do painel esmaecem, mas sem chegar na do meio.
+  function layoutLyrics() {
+    const track = $('lyTrack'), H = track.clientHeight, to = new Map(), mid = lyRows.get(lyMid);
+    if (!mid) return to;
+    const em = parseFloat(getComputedStyle(track).fontSize), gap = .3 * em, fade = 1.2 * em;
+    const h = mid.offsetHeight, y = Math.max(0, (H - h) / 2);
+    to.set(mid, { y, s: 1, o: 1 });
+    const prev = lyRows.get(lyMid - 1), next = lyRows.get(lyMid + 1);
+    if (prev) to.set(prev, { y: y - gap - LY_SIDE * prev.offsetHeight, s: LY_SIDE, o: LY_DIM });
+    if (next) to.set(next, { y: y + h + gap, s: LY_SIDE, o: LY_DIM });
+    track.style.setProperty('--fade-top', Math.min(fade, y) + 'px');
+    track.style.setProperty('--fade-bottom', Math.max(0, Math.min(fade, H - y - h)) + 'px');
+    return to;
+  }
+
+  function moveRow(el, y, s, o) {
+    el.pos = { y, s };
+    el.style.transform = `translateY(${Math.round(y)}px) scale(${s})`;
+    el.style.opacity = o;
+  }
+
+  function dropRow(i, el) {
+    clearTimeout(el.dropTimer);
+    el.remove();
+    if (lyRows.get(i) === el) lyRows.delete(i);
+  }
+
+  function clearLyrics() {
+    lyRows.forEach(el => { clearTimeout(el.dropTimer); el.remove(); });
+    lyRows.clear();
+    lyCues = null;
+    lyMid = -1;
+  }
+
+  // o painel apareceu ou mudou de tamanho (janela arrastada, A−/A+): as linhas vão direto para
+  // o lugar, sem ficar deslizando atrás da janela
+  function placeLyrics() {
+    const track = $('lyTrack');
+    if (!track.clientHeight || !lyRows.size) return;
+    lyRows.forEach((el, i) => { if (el.classList.contains('out')) dropRow(i, el); });
+    track.classList.add('instant');
+    for (const [el, p] of layoutLyrics()) moveRow(el, p.y, p.s, p.o);
+    void track.offsetHeight;
+    track.classList.remove('instant');
+  }
+  new ResizeObserver(placeLyrics).observe($('lyTrack'));
 
   // clicar numa das 3 falas vai até ela, como na lista de falas
   $('lyrics').onclick = e => {
@@ -830,6 +933,7 @@
   // ---------- controles ----------
   function applySize() {
     document.documentElement.style.setProperty('--sub-size', subSize + 'px');
+    placeLyrics();                       // a letra mudou de tamanho: as 3 falas vão para o lugar novo
   }
   applySize();
   $('show').value = show;
