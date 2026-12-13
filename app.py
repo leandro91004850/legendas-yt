@@ -1,16 +1,16 @@
 """
 Legendas YT — tradução em tempo real de legendas do YouTube (Português <> Inglês).
 
-Abre o vídeo dentro do app, baixa a legenda original do YouTube e mostra,
-sincronizada com o vídeo, a linha original + a tradução.
+Abre o vídeo dentro do app e mostra, sincronizada com o vídeo, a linha original + a tradução.
 
-Tudo fica num banco PostgreSQL (banco.py): vídeos recentes, preferências, legendas com as
-traduções e as palavras de cada fala. Os dados de acesso ficam no arquivo .env (oculto, fora do git).
+Quem busca a legenda no YouTube, traduz as falas e guarda tudo (vídeos recentes, preferências,
+legendas com as traduções e as palavras de cada fala) é o servidor da API do Legendas YT;
+servidor.py fala com ele. O endereço e a chave ficam no arquivo .env (oculto, fora do git).
 
 Uso:
     python app.py                       # reabre o último vídeo assistido (ou o app vazio)
     python app.py "https://youtu.be/…"  # já abre com o vídeo
-    python app.py --diagnostico [link]  # testa tradutores e legendas, sem abrir janela
+    python app.py --diagnostico [link]  # testa o servidor, os tradutores e as legendas, sem abrir janela
 """
 from __future__ import annotations
 
@@ -28,19 +28,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote
 
-import requests
-from youtube_transcript_api import (
-    AgeRestricted,
-    IpBlocked,
-    NoTranscriptFound,
-    RequestBlocked,
-    TranscriptsDisabled,
-    VideoUnavailable,
-    YouTubeTranscriptApi,
-)
-
-from banco import CHOICES, Banco, config_from_form, target_name, watch_url, write_env
-from tradutor import ENGINES, MYMEMORY_DAILY_CHARS, RESERVE, RateLimited, TranslateError, Translator
+from servidor import CHOICES, ServerError, Servidor, config_from_form, watch_url, write_env
 
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 UI_DIR = BASE_DIR / "ui"
@@ -49,15 +37,19 @@ PREFERRED_PORT = 8765      # porta preferida da interface (se estiver ocupada, u
 # e mostra só o vídeo ou só a legenda (3 falas), como o usuário escolher (ui/index.html, @media
 # no fim do <style>).
 MIN_WINDOW = (320, 200)
-CHUNK_CHARS = 1200         # tamanho de cada lote enviado ao tradutor
-CHUNK_LINES = 40
-RETRY_WAITS = (5, 15, 30)  # novas tentativas para lotes que falharam (segundos)
+POLL_FAST = 0.5            # segundos entre consultas ao servidor até a legenda chegar
+POLL = 1.0                 # e depois, enquanto as traduções vão chegando
+RETRY_WAITS = (2, 5, 10, 20, 30)   # sem conexão com o servidor: espera (s) antes de tentar de novo
+REOPEN_LIMIT = 3           # o servidor esqueceu o pedido (ex.: reiniciou): abre o vídeo de novo até 3 vezes
+SERVER_PREFS = ("subSize", "show")   # preferências que o servidor guarda: tamanho da legenda, o que mostrar
+LOCAL_PREFS = ("compact",)           # e a que fica neste computador (o servidor não a guarda): a janela pequena
+LOCAL_PREFS_FILE = "preferencias-locais.json"
 
 log = logging.getLogger("legendas")
 
 
 def app_dir() -> Path:
-    """Pasta do app (a do .exe, quando empacotado): tem o log e o arquivo .env do banco."""
+    """Pasta do app (a do .exe, quando empacotado): tem o log e o arquivo .env do servidor."""
     return Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 
 
@@ -76,19 +68,6 @@ def setup_logging() -> Path:
     return path
 
 
-# --------------------------------------------------------------------------- #
-# Legendas
-# --------------------------------------------------------------------------- #
-class TimeoutSession(requests.Session):
-    def request(self, *args, **kwargs):
-        kwargs.setdefault("timeout", (6, 20))
-        return super().request(*args, **kwargs)
-
-
-def transcript_api() -> YouTubeTranscriptApi:
-    return YouTubeTranscriptApi(http_client=TimeoutSession())
-
-
 def extract_video_id(text: str) -> str | None:
     text = (text or "").strip()
     if re.fullmatch(r"[\w-]{11}", text):
@@ -97,90 +76,11 @@ def extract_video_id(text: str) -> str | None:
     return m.group(1) if m else None
 
 
-def lang_family(code: str) -> str:
-    return code.split("-")[0].lower()
-
-
-def target_for(source_code: str) -> str:
-    """Inglês -> português; português -> inglês; qualquer outra -> português."""
-    return "en" if lang_family(source_code) == "pt" else "pt"
-
-
-def pick_transcript(tracks, source: str):
-    """
-    Escolhe a melhor faixa de legenda.
-    source = "auto" | "en" | "pt"
-      auto: prefere legenda feita por humanos (EN ou PT) à gerada automaticamente.
-      en/pt: prefere esse idioma, mesmo que seja gerado automaticamente.
-    """
-    tracks = list(tracks)
-    if not tracks:
-        raise NoTranscriptFound("", [], None)
-    order = ["pt", "en"] if source == "pt" else ["en", "pt"]
-
-    def score(t):
-        fam = lang_family(t.language_code)
-        rank = order.index(fam) if fam in order else len(order)
-        if source == "auto":
-            return (rank == len(order), t.is_generated, rank)
-        return (rank, t.is_generated)
-
-    return min(tracks, key=score)
-
-
-def clean(text: str) -> str:
-    return re.sub(r"\s+", " ", text or "").strip()
-
-
-def language_name(track) -> str:
-    """'English (auto-generated)' -> 'English'."""
-    return re.sub(r"\s*\(.*?\)\s*$", "", track.language).strip() or track.language_code
-
-
-def make_chunks(items):
-    """Agrupa [(índice, texto), ...] em lotes de até CHUNK_CHARS caracteres / CHUNK_LINES falas."""
-    chunks, cur, size = [], [], 0
-    for idx, text in items:
-        if cur and (size + len(text) + 1 > CHUNK_CHARS or len(cur) >= CHUNK_LINES):
-            chunks.append(cur)
-            cur, size = [], 0
-        cur.append((idx, text))
-        size += len(text) + 1
-    if cur:
-        chunks.append(cur)
-    return chunks
-
-
-def friendly_error(exc: Exception) -> str:
-    if isinstance(exc, TranscriptsDisabled):
-        return "Este vídeo não tem legendas (nem automáticas)."
-    if isinstance(exc, NoTranscriptFound):
-        return "Nenhuma legenda encontrada para este vídeo."
-    if isinstance(exc, VideoUnavailable):
-        return "Vídeo indisponível."
-    if isinstance(exc, AgeRestricted):
-        return "Vídeo com restrição de idade: legendas inacessíveis sem login."
-    if isinstance(exc, (RequestBlocked, IpBlocked)):
-        return "O YouTube bloqueou temporariamente as requisições deste IP. Tente mais tarde."
-    return f"Erro ao buscar legendas: {type(exc).__name__}"
-
-
 # --------------------------------------------------------------------------- #
-# Dados que sobrevivem ao fechar o app: ficam no banco de dados (banco.py). A
-# lista de vídeos (Recentes: todos os do banco, com o ponto onde cada um parou) e
-# as preferências também ficam na memória: a interface lê daqui, sem esperar o
-# banco, e as gravações vão para o banco numa thread à parte.
-# Versões antigas guardavam o histórico e as preferências em arquivos JSON no
-# perfil do usuário; na primeira conexão eles são copiados para o banco (os
-# arquivos ficam onde estão).
+# O que fica neste computador: a preferência que o servidor não guarda (o que a
+# janela pequena mostra), num arquivo JSON no perfil do usuário.
 # --------------------------------------------------------------------------- #
-HISTORY_SAVE_EVERY = 15  # segundos entre gravações da posição do vídeo
-PREF_KEYS = ("subSize", "show", "compact")  # tamanho da legenda; o que mostrar sobre o vídeo; e na janela pequena
-STARTUP_WAIT = 10        # segundos que a interface espera o banco responder na abertura
-
-
 def data_dir() -> Path:
-    """Pasta dos arquivos JSON das versões antigas (só lida, para levar os dados ao banco)."""
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming"
     else:
@@ -200,234 +100,129 @@ def read_json(path: Path, default):
     return data if isinstance(data, type(default)) else default
 
 
-class Prefs:
-    """Preferências da interface: {subSize: int, show: "both" | "tr" | "orig",
-    compact: "video" | "subs" (a janela pequena mostra só o vídeo ou só a legenda)}.
-    Ficam na memória e no banco (tabela preferencias)."""
-
-    def __init__(self, db: Banco):
-        self.db = db
-        self._lock = threading.Lock()
-        self._data: dict = {}
-
-    def load(self) -> None:
-        """Lê as preferências do banco (na abertura); as mudadas antes disso ficam."""
-        saved = self.db.load_prefs() or {}
-        with self._lock:
-            for key, value in saved.items():
-                if key in PREF_KEYS and key not in self._data:
-                    self._data[key] = value
-
-    def all(self) -> dict:
-        with self._lock:
-            return dict(self._data)
-
-    def set(self, key: str, value) -> None:
-        if key not in PREF_KEYS or isinstance(value, bool) or not isinstance(value, (int, str)):
-            return
-        with self._lock:
-            if self._data.get(key) == value:
-                return
-            self._data[key] = value
-        self.db.submit(self.db.save_pref, key, value)
+def write_json(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
 
 
-class History:
-    """Lista de vídeos (Recentes): {id, url, source, at, title, author, pos, dur}. Tem todos os
-    vídeos do banco, menos os tirados com ×; não há limite.
-    Link novo entra no topo; vídeo aberto pela própria lista fica no lugar, para que, quando ele
-    termina, o app siga para o de baixo. As setas da lista sobem ou descem um vídeo (move).
-    `at` diz quando cada um foi aberto pela última vez.
-    A lista fica na memória e é gravada no banco numa thread à parte: inteira quando muda (vídeo
-    novo, ordem, remoção); só a linha do vídeo quando muda apenas onde ele parou ou o título."""
+# --------------------------------------------------------------------------- #
+# Gravações no servidor
+# --------------------------------------------------------------------------- #
+class Saver:
+    """Grava no servidor, numa thread à parte, onde cada vídeo parou e as preferências: quem chama
+    volta na hora, sem esperar a rede. De cada vídeo vai só a última posição (as do meio não
+    importam). Sem conexão, o que não foi gravado fica guardado e vai na próxima tentativa: daqui a
+    RETRY segundos, ou antes, se chegar algo novo."""
+    RETRY = 15
 
-    def __init__(self, db: Banco):
-        self.db = db
-        self._lock = threading.Lock()
-        self._items: list[dict] = []
-        # só grava depois de ler a lista do banco: gravar antes apagaria a que está lá
-        self._loaded = False
-        self._dirty = False          # a lista mudou: grava a lista inteira
-        self._touched: set[str] = set()   # só a posição ou o título destes vídeos mudou
-        self._queued, self._saved_at = False, 0.0
+    def __init__(self, server: Servidor):
+        self._server = server
+        self._cond = threading.Condition()
+        self._positions: dict[str, tuple[float, float]] = {}
+        self._prefs: dict = {}
+        self._busy = False
+        self._thread = None
 
-    def load(self) -> bool:
-        """Junta a lista guardada no banco à da memória (vídeos abertos antes disso, com o banco
-        fora do ar, ficam no topo). Devolve False se o banco não respondeu."""
-        saved = self.db.load_recent()
-        if saved is None:
-            return False
-        with self._lock:
-            if not self._loaded:
-                ids = {x["id"] for x in self._items}
-                self._items += [x for x in saved if x["id"] not in ids]
-                self._dirty = self._dirty or bool(ids)
-                self._loaded = True
-        return True
+    def position(self, vid: str, pos: float, dur: float) -> None:
+        with self._cond:
+            self._positions[vid] = (pos, dur)
+            self._wake()
 
-    def reset(self) -> None:
-        """O banco foi trocado (tela de configuração): a lista passa a vir do banco novo. Se ela
-        tinha vindo do anterior, sai da memória; se não (ele não funcionava), os vídeos abertos
-        nesta sessão continuam e vão para o topo da lista do banco novo."""
-        with self._lock:
-            if self._loaded:
-                self._items, self._dirty, self._touched = [], False, set()
-            self._loaded = False
+    def pref(self, key: str, value) -> None:
+        with self._cond:
+            self._prefs[key] = value
+            self._wake()
 
-    def items(self) -> list[dict]:
-        with self._lock:
-            return [dict(x) for x in self._items]
+    def _wake(self) -> None:          # com self._cond
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._loop, name="gravacoes", daemon=True)
+            self._thread.start()
+        self._cond.notify_all()
 
-    def opened(self, vid: str, source: str, keep_place: bool = False) -> bool:
-        """Vídeo aberto agora. Sem keep_place (link colado), vai para o topo; com keep_place (aberto
-        pela lista, ou o mesmo vídeo de novo), fica onde está e, se tinha saído da lista, não volta.
-        Devolve True se ainda não tem título."""
-        with self._lock:
-            item = next((x for x in self._items if x["id"] == vid), None)
-            if item is None and keep_place:
-                return False
-            if item is None:
-                item = {"id": vid}
-                self._items.insert(0, item)
-            elif not keep_place:
-                self._items.remove(item)
-                self._items.insert(0, item)
-            item.update(url=watch_url(vid), source=source, at=int(time.time()))
-            self._dirty = True
-            need_title = not item.get("title")
-        self.save()
-        return need_title
+    def flush(self, timeout: float = 10) -> bool:
+        """Espera as gravações pendentes (ao fechar o app). False se o tempo acabou antes."""
+        with self._cond:
+            self._cond.notify_all()       # o que esperava nova tentativa vai agora
+            return self._cond.wait_for(lambda: not (self._busy or self._positions or self._prefs), timeout)
 
-    def remove(self, vid: str) -> bool:
-        """Tira o vídeo da lista. Devolve True se ele estava lá."""
-        with self._lock:
-            left = [x for x in self._items if x["id"] != vid]
-            if len(left) == len(self._items):
-                return False
-            self._items, self._dirty = left, True
-        self.save()
-        return True
+    def _loop(self) -> None:
+        while True:
+            with self._cond:
+                while not (self._positions or self._prefs):
+                    self._cond.wait()
+                positions, self._positions = self._positions, {}
+                prefs, self._prefs = self._prefs, {}
+                self._busy = True
+            failed = True
+            try:
+                failed = self._send(positions, prefs)
+            except Exception:
+                log.exception("Servidor: falha ao gravar")
+            with self._cond:
+                # o que não foi (sem conexão) volta, sem passar por cima do que chegou nesse meio-tempo
+                for vid, value in positions.items():
+                    self._positions.setdefault(vid, value)
+                for key, value in prefs.items():
+                    self._prefs.setdefault(key, value)
+                self._busy = False
+                self._cond.notify_all()
+                if failed:
+                    self._cond.wait(self.RETRY)
 
-    def move(self, vid: str, delta: int) -> bool:
-        """Sobe (delta < 0) ou desce (delta > 0) o vídeo na lista, sem mudar o `at`.
-        Devolve True se ele mudou de lugar."""
-        with self._lock:
-            i = next((n for n, x in enumerate(self._items) if x["id"] == vid), None)
-            if i is None:
-                return False
-            j = max(0, min(len(self._items) - 1, i + delta))
-            if j == i:
-                return False
-            self._items.insert(j, self._items.pop(i))
-            self._dirty = True
-        self.save()
-        return True
-
-    def update(self, vid: str, **fields) -> None:
-        """Atualiza título ou posição de um vídeo, sem mudar a ordem."""
-        with self._lock:
-            item = next((x for x in self._items if x["id"] == vid), None)
-            if item is not None:
-                item.update(fields)
-                self._touched.add(vid)
-
-    def save(self, force: bool = True) -> None:
-        """Manda para o banco o que mudou; com force=False, no máximo a cada HISTORY_SAVE_EVERY
-        segundos. Volta na hora: quem grava é a thread do banco."""
-        with self._lock:
-            if (not (self._dirty or self._touched) or self._queued
-                    or (not force and time.time() - self._saved_at < HISTORY_SAVE_EVERY)):
-                return
-            self._queued = True
-        if not self.db.submit(self._write):
-            with self._lock:
-                self._queued = False
-
-    def _write(self) -> None:
-        """Na thread do banco. Lista mudou: grava a lista inteira numa transação; senão, só as
-        linhas dos vídeos que mudaram. Se o banco estava fora do ar na abertura, antes junta a
-        lista que está lá."""
-        with self._lock:
-            self._queued = False
-        if not self._loaded and not self.load():
-            return                       # ainda fora do ar: as mudanças continuam marcadas
-        with self._lock:
-            whole, touched = self._dirty, self._touched
-            items = [dict(x) for x in self._items if whole or x["id"] in touched]
-            self._dirty, self._touched, self._saved_at = False, set(), time.time()
-        if not (self.db.save_recent(items) if whole else self.db.update_recent(items)):
-            with self._lock:
-                self._dirty = self._dirty or whole
-                self._touched |= touched
-
-
-def video_title(vid: str) -> tuple[str, str]:
-    """Título e canal do vídeo (oEmbed do YouTube); ('', '') se não der."""
-    try:
-        r = requests.get("https://www.youtube.com/oembed", timeout=(6, 10),
-                         params={"url": watch_url(vid), "format": "json"})
-        if r.ok:
-            d = r.json()
-            return clean(d.get("title")), clean(d.get("author_name"))
-    except (requests.RequestException, ValueError):
-        pass
-    return "", ""
+    def _send(self, positions: dict, prefs: dict) -> bool:
+        """Manda as preferências e as posições, tirando de `prefs` e `positions` o que foi. Devolve
+        True se parou por falta de conexão (o resto fica para a próxima tentativa)."""
+        tasks = [None] if prefs else []
+        for vid in [*tasks, *positions]:
+            try:
+                if vid is None:
+                    self._server.save_prefs(dict(prefs))
+                elif not self._server.save_position(vid, *positions[vid]):
+                    log.info("Servidor: a posição de %s não foi gravada (o vídeo não está na lista)", vid)
+            except ServerError as e:
+                if e.retry:
+                    return True
+                log.warning("Servidor: gravação recusada (%s)", e)   # repetir não adianta
+            if vid is None:
+                prefs.clear()
+            else:
+                del positions[vid]
+        return False
 
 
 # --------------------------------------------------------------------------- #
 # Ponte Python <-> interface
 # --------------------------------------------------------------------------- #
 class Api:
-    def __init__(self, log_path: Path | None = None, db: Banco | None = None):
+    """O que a interface (JavaScript) chama. O pywebview expõe ao JavaScript todo atributo público:
+    o resto fica privado."""
+
+    def __init__(self, server: Servidor | None = None):
         self._window = None
-        self._job = 0
-        self._focus = 0
-        self._vid = None  # vídeo aberto por último
+        self._job = 0            # pedido (vídeo aberto) de agora: a interface ignora o que vem dos antigos
+        self._focus = (0, 0)     # (pedido, fala onde o vídeo está): o servidor traduz esse trecho primeiro
+        self._vid = None         # vídeo aberto por último
         self._lock = threading.Lock()
-        self._cache: dict[tuple[str, str], tuple[dict, list, str]] = {}
-        self._log_name = log_path.name if log_path else "legendas-yt.log"
-        # privados: o pywebview expõe ao JavaScript todo atributo público
+        self._list_lock = threading.Lock()   # mudanças na lista de recentes, uma de cada vez
+        self._retry_now = threading.Event()  # o servidor foi trocado na tela: quem espera tenta na hora
         self._env_path = app_dir() / ".env"
-        self._db = db or Banco.from_env(self._env_path)
-        self._db.on_status = lambda msg: self._js("setDbStatus", msg)
-        self._history = History(self._db)
-        self._prefs = Prefs(self._db)
-        self._ready = threading.Event()   # o banco já respondeu (ou falhou) na abertura
-        threading.Thread(target=self._start_db, daemon=True).start()
-
-    def _start_db(self):
-        """Na abertura, sem segurar a janela."""
-        try:
-            self._open_db()
-        except Exception:
-            log.exception("Abertura do banco de dados")
-        finally:
-            self._ready.set()
-
-    def _open_db(self):
-        """Conecta ao banco, traz uma vez só o histórico e as preferências dos arquivos JSON das
-        versões antigas (e os vídeos que o antigo limite de 30 tirou da lista) e lê a lista de
-        vídeos e as preferências (na abertura do app e quando os dados de acesso mudam pela tela)."""
-        if not self._db.configured:
-            return
-        old_items = read_json(data_dir() / "historico.json", [])
-        old_prefs = read_json(data_dir() / "preferencias.json", {})
-        if old_items or old_prefs:
-            self._db.import_json(old_items, {k: v for k, v in old_prefs.items() if k in PREF_KEYS})
-        self._db.restore_videos()
-        self._history.load()
-        self._prefs.load()
+        self._server = server or Servidor.from_env(self._env_path)
+        self._server.on_status = lambda msg: self._js("setServerStatus", msg)
+        self._saver = Saver(self._server)
+        self._local_path = data_dir() / LOCAL_PREFS_FILE
+        self._local = {k: v for k, v in read_json(self._local_path, {}).items() if k in LOCAL_PREFS}
 
     def _shutdown(self):
-        """Ao fechar o app: grava onde o vídeo parou e espera as gravações pendentes (até 10 s)."""
-        self._history.save()
-        if not self._db.flush(10):
-            log.warning("Banco de dados: o app fechou com gravações pendentes")
-        self._db.close()
+        """Ao fechar o app: espera as gravações pendentes (até 10 s)."""
+        if not self._saver.flush(10):
+            log.warning("Servidor: o app fechou com gravações pendentes (onde o vídeo parou, preferências)")
 
     # ---- chamados pelo JavaScript ----
-    def load(self, url, source="auto", keep_place=False):
-        """keep_place: o vídeo foi aberto pela lista de recentes e fica no lugar dele."""
+    def load(self, url, source="auto", keep_place=False, restoring=False):
+        """Abre o vídeo. keep_place: aberto pela lista de recentes, fica no lugar dele. restoring: o
+        app acabou de abrir e volta no último vídeo assistido. A legenda chega depois (_follow)."""
         vid = extract_video_id(url)
         if not vid:
             return {"ok": False, "error": "Link do YouTube inválido."}
@@ -436,81 +231,98 @@ class Api:
         with self._lock:
             self._job += 1
             job = self._job
-            self._focus = 0
             # o mesmo vídeo de novo (trocou o idioma, nova tentativa) também não muda de lugar
             keep_place = bool(keep_place) or vid == self._vid
             self._vid = vid
-        threading.Thread(target=self._work, args=(job, vid, source), daemon=True).start()
-        if self._history.opened(vid, source, keep_place):
-            threading.Thread(target=self._fetch_title, args=(vid,), daemon=True).start()
+        threading.Thread(target=self._follow, args=(job, vid, source, keep_place, bool(restoring)),
+                         daemon=True).start()
         return {"ok": True, "videoId": vid, "job": job}
 
     def history(self):
-        """Lista de vídeos recentes, na ordem em que aparece (na abertura, espera o banco)."""
-        self._ready.wait(STARTUP_WAIT)
-        return self._history.items()
+        """Lista de vídeos recentes, na ordem do servidor; None sem conexão (a interface fica com a
+        que já tem)."""
+        try:
+            return self._server.recent()
+        except ServerError:
+            return None
 
-    def db_status(self):
-        """Problema com o banco de dados, para o aviso na interface ("" se está tudo certo)."""
-        self._ready.wait(STARTUP_WAIT)
-        return self._db.error
+    def server_status(self):
+        """Problema com o servidor, para o aviso na interface ("" se está tudo certo)."""
+        self._server.check(verify=False)
+        return self._server.status()
 
-    # ---- banco de dados: botão do menu ----
-    def db_config(self):
-        """Dados de acesso para a tela de configuração. A senha não vai para a tela: só se existe."""
-        c = self._db.config
-        return {"host": c.get("DB_HOST") or "localhost", "port": c.get("DB_PORT") or "5432",
-                "dbname": c.get("DB_NAME") or "legendas_yt", "user": c.get("DB_USER") or "postgres",
-                "sslmode": c.get("DB_SSLMODE") or "", "hasPassword": bool(c.get("DB_PASSWORD"))}
+    # ---- servidor da API: botão do menu ----
+    def server_config(self):
+        """Endereço para a tela de configuração. A chave não vai para a tela: só se existe."""
+        return {"url": self._server.url, "hasToken": bool(self._server.token)}
 
-    def db_test(self, form):
-        """Testa os dados da tela sem gravá-los: conecta (criando o banco e as tabelas, se faltarem)."""
-        config, error = config_from_form(form, self._db.config)
+    def server_test(self, form):
+        """Testa o endereço e a chave da tela sem gravá-los."""
+        config, error = config_from_form(form, self._server.config)
         if error:
             return {"ok": False, "message": error}
-        test = Banco(config)
-        try:
-            ok, msg = test.check()
-        finally:
-            test.close()
+        ok, msg = Servidor(config).check()
         return {"ok": ok, "message": f"Conectou: {msg}." if ok else msg}
 
-    def db_save(self, form):
-        """Grava os dados da tela no .env e passa a usar esse banco na hora, sem reabrir o app."""
-        config, error = config_from_form(form, self._db.config)
+    def server_save(self, form):
+        """Grava o endereço e a chave da tela no .env e passa a usar esse servidor na hora, sem
+        reabrir o app."""
+        config, error = config_from_form(form, self._server.config)
         if error:
             return {"saved": False, "ok": False, "message": error}
         try:
             write_env(self._env_path, config)
-        except OSError as e:
+        except (OSError, ValueError) as e:
             log.warning("Não consegui gravar %s: %r", self._env_path, e)
             return {"saved": False, "ok": False, "message": f"Não consegui gravar o arquivo {self._env_path}: {e}"}
-        log.info("Banco de dados: dados de acesso trocados pela tela (%s@%s:%s/%s)", config["DB_USER"],
-                 config["DB_HOST"], config["DB_PORT"], config["DB_NAME"])
-        self._history.save()          # o que ainda não tinha ido para o banco anterior vai agora
-        self._db.flush(5)
-        self._db.reconfigure(config)
-        self._history.reset()
-        self._open_db()
-        ok, msg = self._db.check()
-        return {"saved": True, "ok": ok, "status": self._db.error,
+        log.info("Servidor da API trocado pela tela: %s", config["API_URL"])
+        self._server.reconfigure(config)
+        ok, msg = self._server.check()
+        self._retry_now.set()             # a legenda que esperava o servidor tenta de novo agora
+        return {"saved": True, "ok": ok, "status": self._server.status(), "url": config["API_URL"],
                 "message": (f"Gravado. Conectou: {msg}." if ok
-                            else f"Gravado, mas o app não conseguiu conectar. {msg}")}
+                            else f"Gravado, mas o app não conseguiu usar o servidor. {msg}")}
 
     def remove_from_history(self, video_id):
-        """Tira um vídeo da lista de recentes."""
-        if extract_video_id(str(video_id)) == video_id:
-            self._history.remove(video_id)
+        """Tira um vídeo da lista: manda ao servidor a lista sem ele. Devolve a lista como ficou no
+        servidor (se ele não tirou o vídeo, a interface mostra o vídeo de volta), ou None se não deu
+        para falar com o servidor."""
+        if extract_video_id(str(video_id)) != video_id:
+            return None
+        with self._list_lock:
+            try:
+                items = self._server.recent()
+                left = [h["id"] for h in items if h["id"] != video_id]
+                if len(left) < len(items):
+                    items = self._server.reorder(left)
+            except ServerError as e:
+                log.warning("Recentes: não consegui tirar %s da lista (%s)", video_id, e)
+                return None
+        if any(h["id"] == video_id for h in items):
+            log.warning("Recentes: o servidor manteve %s na lista (o PUT /recentes não tira vídeos)", video_id)
+        return items
 
     def move_in_history(self, video_id, delta):
         """Sobe (delta < 0) ou desce (delta > 0) um vídeo na lista de recentes: uma posição pelas
-        setas, várias quando ele é arrastado."""
+        setas, várias quando ele é arrastado. Aplica a mudança à lista atual do servidor."""
         try:
             steps = int(delta)
         except (TypeError, ValueError, OverflowError):
             return
-        if extract_video_id(str(video_id)) == video_id and not isinstance(delta, bool) and steps == delta and steps:
-            self._history.move(video_id, steps)
+        if extract_video_id(str(video_id)) != video_id or isinstance(delta, bool) or steps != delta or not steps:
+            return
+        with self._list_lock:
+            try:
+                ids = [h["id"] for h in self._server.recent()]
+                if video_id not in ids:
+                    return
+                i = ids.index(video_id)
+                j = max(0, min(len(ids) - 1, i + steps))
+                if j != i:
+                    ids.insert(j, ids.pop(i))
+                    self._server.reorder(ids)
+            except ServerError as e:
+                log.warning("Recentes: não consegui mudar %s de lugar (%s)", video_id, e)
 
     def progress(self, video_id, seconds, duration):
         """A interface avisa onde o vídeo está, para retomar dali depois."""
@@ -519,251 +331,160 @@ class Api:
         except (TypeError, ValueError):
             return
         if extract_video_id(str(video_id)) == video_id and 0 <= pos < 1e7 and 0 <= dur < 1e7:
-            self._history.update(video_id, pos=round(pos, 1), dur=round(dur, 1))
-            self._history.save(force=False)
+            self._saver.position(video_id, round(pos, 1), round(dur, 1))
 
     def prefs(self):
-        """Preferências salvas da interface (tamanho da legenda, o que mostrar)."""
-        self._ready.wait(STARTUP_WAIT)
-        return self._prefs.all()
+        """Preferências salvas da interface: tamanho da legenda e o que mostrar (do servidor) e o que
+        a janela pequena mostra (deste computador)."""
+        out = dict(self._local)
+        try:
+            saved = self._server.prefs()
+        except ServerError:
+            saved = {}
+        out.update({k: v for k, v in saved.items() if k in SERVER_PREFS})
+        return out
 
     def set_pref(self, key, value):
-        self._prefs.set(key, value)
+        if isinstance(value, bool) or not isinstance(value, (int, str)):
+            return
+        if key in SERVER_PREFS:
+            self._saver.pref(key, value)
+        elif key in LOCAL_PREFS:
+            with self._lock:
+                if self._local.get(key) == value:
+                    return
+                self._local[key] = value
+                try:
+                    write_json(self._local_path, self._local)
+                except OSError as e:
+                    log.warning("Não consegui gravar %s: %r", self._local_path, e)
 
     def focus(self, job, index):
-        """A interface avisa onde o vídeo está, para traduzir esse trecho primeiro."""
-        if job == self._job:
-            self._focus = int(index)
+        """A interface avisa onde o vídeo está, para o servidor traduzir esse trecho primeiro."""
+        try:
+            index = int(index)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if job == self._job and index >= 0:
+            self._focus = (job, index)
 
     def toggle_fullscreen(self):
         self._window.toggle_fullscreen()
 
     # ---- internos ----
-    def _fetch_title(self, vid):
-        title, author = video_title(vid)
-        if title:
-            self._history.update(vid, title=title, author=author)
-            self._history.save()
-
     def _alive(self, job):
         return job == self._job
 
     def _js(self, fn, *args):
         if self._window:
             payload = ", ".join(json.dumps(a, ensure_ascii=True) for a in args)
-            self._window.evaluate_js(f"window.app && window.app.{fn}({payload})")
+            try:
+                self._window.evaluate_js(f"window.app && window.app.{fn}({payload})")
+            except Exception as e:      # janela fechando
+                log.debug("evaluate_js(%s): %r", fn, e)
 
     def _sleep(self, job, seconds):
+        """Espera, mas volta antes se outro vídeo foi aberto (False) ou se o servidor foi trocado."""
         end = time.time() + seconds
         while time.time() < end:
             if not self._alive(job):
                 return False
-            time.sleep(0.25)
+            if self._retry_now.wait(0.25):
+                self._retry_now.clear()
+                break
         return self._alive(job)
 
-    def _wait_block(self, job, until, fallback=""):
-        """O Google bloqueou (HTTP 429) e a reserva não deu conta (`fallback` diz por quê):
-        espera sem mandar pedidos e mostra quando tenta o Google de novo."""
-        while True:
-            left = until - time.time()
-            if left <= 0:
-                return self._alive(job)
-            when = time.strftime("%H:%M", time.localtime(until))
-            mins = "menos de 1 min" if left < 60 else f"{int((left + 59) // 60)} min"
-            reserve = f" {fallback}." if fallback else ""
-            self._js("setStatus", job,
-                     "O Google bloqueou temporariamente as traduções por excesso de pedidos (HTTP 429)."
-                     f"{reserve} Nova tentativa no Google às {when} (em {mins}); a tradução continua sozinha.",
-                     True)
-            if not self._sleep(job, min(left, 15)):
-                return False
-
-    def _next_chunk(self, pending, chunks):
-        after = [c for c in pending if chunks[c][-1][0] >= self._focus]
-        return min(after) if after else min(pending)
-
-    def _work(self, job, vid, source):
-        key = (vid, source)
-        if key in self._cache:
-            meta, translations, done_msg = self._cache[key]
-            self._js("onTranscript", job, meta)
-            self._js("onTranslations", job, translations)
-            self._js("setStatus", job, done_msg)
-            return
-
-        # 1) legenda original. Vem do banco se esta opção do seletor de idioma já abriu este vídeo
-        #    (ou se outra opção já abriu a mesma faixa), com as traduções já feitas; senão, do
-        #    YouTube, e vai para o banco. saved = {"id": id da faixa no banco, "meta": o que a
-        #    interface recebe, "translations": [[fala, tradução], ...]}
-        #    wait=False: com o banco fora do ar, a legenda não espera uma tentativa de reconexão
-        #    (quem reconecta é a fila de gravações)
-        saved = self._db.find_transcript(vid, source, wait=False)
-        if saved is None:
+    def _follow(self, job, vid, source, keep_place, restoring):
+        """Abre o vídeo no servidor e acompanha a legenda até o fim: as falas, as traduções que vão
+        chegando e as mensagens vão para a interface. Para quando outro vídeo é aberto.
+        Sem conexão, tenta de novo daqui a pouco; se o servidor esqueceu o pedido (ex.: reiniciou),
+        abre o vídeo de novo, sem mexer na lista."""
+        remote = None                 # o pedido no servidor (job)
+        since, have_meta, shown, focused = 0, False, None, None
+        reopened = fails = 0
+        while self._alive(job):
             try:
-                self._js("setStatus", job, "Buscando legendas…")
-                track = pick_transcript(transcript_api().list(vid), source)
-                saved = self._db.find_track(vid, track.language_code, track.is_generated, wait=False)
-                cues = None if saved else [
-                    {"start": s.start, "dur": s.duration, "text": clean(s.text)}
-                    for s in track.fetch()
-                ]
-            except Exception as exc:
-                log.warning("Legendas de %s: %r", vid, exc)
-                if self._alive(job):
-                    self._js("setStatus", job, friendly_error(exc), True)
-                return
-            if saved:
-                self._db.submit(self._db.link_choice, vid, source, saved)
-            else:
-                tgt = target_for(track.language_code)
-                saved = {"id": None, "translations": [], "meta": {
-                    "cues": cues,
-                    "sourceName": language_name(track),
-                    "sourceCode": track.language_code,
-                    "generated": track.is_generated,
-                    "target": tgt,
-                    "targetName": target_name(tgt),
-                }}
-                # grava em segundo plano; a gravação põe o id da faixa em saved["id"], que as
-                # traduções (gravadas depois, na mesma fila) usam
-                self._db.submit(self._db.save_transcript, saved, vid, source)
-        if not self._alive(job):
-            return
-
-        meta, done = saved["meta"], saved["translations"]
-        cues, tgt = meta["cues"], meta["target"]
-        src_code = lang_family(meta["sourceCode"])
-        log.info("Vídeo %s: %d falas em %s (%s) -> %s%s", vid, len(cues), meta["sourceCode"],
-                 "auto" if meta["generated"] else "manual", tgt,
-                 f"; {len(done)} já traduzidas no banco" if done else "")
-        self._js("onTranscript", job, meta)
-        if done:
-            self._js("onTranslations", job, done)
-
-        # 2) tradução em lotes do que ainda falta, começando pelo trecho onde o vídeo está
-        have = {i for i, _ in done}
-        items = [(i, c["text"]) for i, c in enumerate(cues) if c["text"] and i not in have]
-        total = len(have) + len(items)
-        from_db = ["banco de dados"] if done else []
-        if not items:
-            self._done(job, key, meta, done, from_db)
-            return
-        self._js("setStatus", job, f"Traduzindo para {meta['targetName']}…")
-        chunks = make_chunks(items)
-        translator = Translator(src_code if src_code in ("en", "pt") else "auto", tgt, meta["sourceCode"])
-        collected, pending, last_error = [], list(range(len(chunks))), ""
-
-        for wait in (0, *RETRY_WAITS):
-            if not pending:
-                break
-            if wait:
-                self._js("setStatus", job, f"{last_error} — tentando de novo em {wait} s…", True)
-                if not self._sleep(job, wait):
-                    return
-            failed, streak = [], 0
-            while pending:
+                if remote is None:
+                    remote = self._server.open(watch_url(vid), source, keep_place, restoring)
+                    keep_place = restoring = True    # reabrindo, a lista fica como está
+                    since, focused = 0, None
+                fjob, index = self._focus
+                if fjob == job and index != focused:
+                    self._server.focus(remote, index)
+                    focused = index
+                d = self._server.subtitles(remote, since, with_cues=not have_meta)
+            except ServerError as e:
                 if not self._alive(job):
                     return
-                cid = self._next_chunk(pending, chunks)
-                pending.remove(cid)
-                chunk = chunks[cid]
-                try:
-                    out = translator.translate([t for _, t in chunk])
-                except RateLimited as e:  # o Google bloqueou e a reserva não deu conta: espera e retoma sozinho
-                    pending.append(cid)
-                    if not self._wait_block(job, e.until, e.fallback):
-                        return
+                if e.status == 404 and remote is not None and reopened < REOPEN_LIMIT:
+                    log.info("Vídeo %s: o servidor não tem mais o pedido (%s); abrindo de novo", vid, e)
+                    remote, reopened = None, reopened + 1
                     continue
-                except TranslateError as e:
-                    last_error = str(e)
-                    failed.append(cid)
-                    streak += 1
-                    self._js("setStatus", job, f"Falha ao traduzir: {e}", True)
-                    if streak >= 2:  # serviço fora do ar: espera um pouco antes de insistir
-                        failed += pending
-                        pending = []
-                    continue
-                streak = 0
-                pairs = [[idx, t] for (idx, _), t in zip(chunk, out)]
-                collected.extend(pairs)
-                self._db.submit(self._db.save_translations, saved, pairs)
-                if self._alive(job):
+                if not e.retry:
+                    log.warning("Vídeo %s: %s", vid, e)
+                    self._js("setStatus", job, str(e), True)
+                    return
+                wait = RETRY_WAITS[min(fails, len(RETRY_WAITS) - 1)]
+                fails += 1
+                self._js("setStatus", job, f"{e} Tentando de novo em {wait} s…", True)
+                shown = None             # quando o servidor voltar, a mensagem dele aparece de novo
+                if not self._sleep(job, wait):
+                    return
+                continue
+            fails = 0
+            if not self._alive(job):
+                return
+            meta = d.get("meta")
+            if not have_meta and isinstance(meta, dict) and isinstance(meta.get("cues"), list):
+                have_meta = True
+                log.info("Vídeo %s: %d falas em %s (%s) -> %s", vid, len(meta["cues"]), meta.get("sourceCode"),
+                         "auto" if meta.get("generated") else "manual", meta.get("target"))
+                self._js("onTranscript", job, meta)
+            pairs = d.get("traducoes") if isinstance(d.get("traducoes"), list) else []
+            if have_meta:            # tradução que chega antes das falas não teria onde ficar: vem de novo
+                if pairs:
                     self._js("onTranslations", job, pairs)
-                    if translator.last == "MyMemory":  # a interface acabou de pôr "Traduzindo… N%"
-                        why = ("o Google bloqueou temporariamente" if translator.google_blocked
-                               else "o Google falhou")
-                        daily = f"{MYMEMORY_DAILY_CHARS:,}".replace(",", ".")
-                        self._js("setStatus", job,
-                                 f"Traduzindo pelo MyMemory (reserva, até {daily} caracteres por dia), "
-                                 f"porque {why}… {round(100 * (len(have) + len(collected)) / total)}%")
-            pending = failed
-
-        if not self._alive(job):
-            return
-        if pending:
-            missing = sum(len(chunks[c]) for c in pending)
-            msg = (f"{missing} falas ficaram sem tradução ({last_error}). "
-                   f"Clique em Abrir para tentar de novo. Detalhes em {self._log_name}")
-            log.warning(msg)
-            self._js("setStatus", job, msg, True)
-            return
-        self._done(job, key, meta, done + collected, sorted(translator.used) + from_db)
-
-    def _done(self, job, key, meta, translations, sources):
-        """Legenda toda traduzida: guarda na memória (para reabrir na hora) e avisa a interface.
-        `sources`: de onde vieram as traduções (tradutores, banco de dados)."""
-        done_msg = f"{meta['sourceName']} → {meta['targetName']} ✓ ({' + '.join(sources) or '—'})"
-        self._cache[key] = (meta, translations, done_msg)
-        self._js("setStatus", job, done_msg)
+                total = d.get("total")
+                since = total if isinstance(total, int) and total >= since else since + len(pairs)
+            # a mensagem vai quando muda; a de erro também volta depois das traduções, senão o
+            # "Traduzindo… N%" da interface a esconderia
+            msg = (str(d.get("mensagem") or ""), bool(d.get("erro")))
+            if msg != shown or (pairs and have_meta and msg[1]):
+                self._js("setStatus", job, *msg)
+                shown = msg
+            if d.get("fim"):
+                return
+            if not self._sleep(job, POLL if have_meta else POLL_FAST):
+                return
 
 
 # --------------------------------------------------------------------------- #
 # Diagnóstico (python app.py --diagnostico [link])
 # --------------------------------------------------------------------------- #
 def diagnose(url: str | None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")   # console que não tem algum caractere: põe "?"
     print("Legendas YT — diagnóstico\n")
     env = app_dir() / ".env"
-    db = Banco.from_env(env)
-    good, msg = db.check()   # conecta, cria o banco e as tabelas se faltarem, conta o que está guardado
-    db.close()
-    print(f"[OK]    Banco de dados: {msg}" if good else f"[FALHA] Banco de dados: {msg}")
-    if not good:
-        print(f"        Dados de acesso em {env}" + ("" if env.exists() else " (arquivo não encontrado)"))
-    samples = ["Hello, how are you?", "I started listening more.", "Do you understand English but feel"]
-    def check(name, fn):
-        """Traduz as amostras; devolve (deu certo?, hora até quando o Google bloqueia ou None)."""
-        t0 = time.time()
-        try:
-            out = fn(samples, "en", "pt")
-            print(f"[OK]    {name}, {time.time() - t0:.1f} s: {out}")
-            return True, None
-        except Exception as e:
-            print(f"[FALHA] {e}" if isinstance(e, TranslateError) else f"[FALHA] {name}: {e}")
-            return False, e.until if isinstance(e, RateLimited) else None
-
-    results = [check(name, fn) for name, fn in ENGINES.items()]  # os modos do Google, na ordem do app
-    blocked = max((until for _, until in results if until), default=None)
-    if blocked:
-        print(f"        O Google bloqueou temporariamente este IP por excesso de pedidos. Tente de novo depois das "
-              f"{time.strftime('%H:%M', time.localtime(blocked))}; enquanto isso o app usa a reserva "
-              "e depois volta ao Google sozinho.")
-    results += [check(name, fn) for name, fn in RESERVE.items()]
-    ok = sum(good for good, _ in results)
-    if url:
-        vid = extract_video_id(url)
-        try:
-            tracks = list(transcript_api().list(vid))
-            names = ", ".join(f"{t.language_code}{'(auto)' if t.is_generated else ''}" for t in tracks)
-            track = pick_transcript(tracks, "auto")
-            n = len(list(track.fetch()))
-            print(f"[OK]    Legendas do YouTube: {n} falas em {track.language_code} (disponíveis: {names})")
-        except Exception as e:
-            print(f"[FALHA] Legendas do YouTube: {friendly_error(e)} [{type(e).__name__}]")
-    daily = f"{MYMEMORY_DAILY_CHARS:,}".replace(",", ".")
-    print("\nPelo menos um tradutor precisa estar OK para o app traduzir. O MyMemory é só a reserva: "
-          f"até {daily} caracteres por dia sem cadastro (umas 200 falas), usados quando o Google falha.\n"
-          "Sem o banco de dados o app funciona, mas não guarda nada (nem a lista de recentes).")
-    return 0 if ok else 1
+    server = Servidor.from_env(env)
+    if not server.configured:
+        print(f"[FALHA] {server.error}")
+        print(f"        Arquivo: {env}" + ("" if env.exists() else " (não encontrado)"))
+        return 1
+    ok, msg = server.check()
+    print(f"[OK]    Servidor da API: {msg}" if ok else f"[FALHA] Servidor da API: {msg}")
+    if server.error:                  # sem conexão, chave recusada ou endereço errado
+        print(f"        Endereço e chave em {env}")
+        return 1
+    try:
+        d = server.diagnose(url)
+    except ServerError as e:
+        print(f"[FALHA] Diagnóstico do servidor: {e}")
+        return 1
+    print("\nNo servidor:")
+    for line in d.get("linhas") or []:
+        print(line)
+    return 0 if ok and d.get("ok") else 1
 
 
 # --------------------------------------------------------------------------- #
@@ -832,7 +553,7 @@ def start_server() -> int:
 
 def main():
     args = sys.argv[1:]
-    log_path = setup_logging()
+    setup_logging()
     if args and args[0] in ("--diagnostico", "--diagnóstico", "--diag"):
         sys.exit(diagnose(args[1] if len(args) > 1 else None))
 
@@ -843,7 +564,7 @@ def main():
     if args:
         url += "?u=" + quote(args[0], safe="")
 
-    api = Api(log_path)
+    api = Api()
     window = webview.create_window(
         "Legendas YT — PT ⇄ EN",
         url,
@@ -855,7 +576,7 @@ def main():
     )
     api._window = window
     webview.start()
-    api._shutdown()  # guarda onde o último vídeo parou e espera as gravações no banco
+    api._shutdown()  # espera as gravações pendentes no servidor (onde o vídeo parou, preferências)
 
 
 if __name__ == "__main__":

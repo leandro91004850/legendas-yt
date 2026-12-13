@@ -2,8 +2,9 @@
 
 App desktop em Python que toca um vídeo do YouTube e mostra, sincronizadas, a
 legenda original e a tradução (inglês → português ou português → inglês).
-Tudo fica num banco PostgreSQL: vídeos recentes, preferências, legendas com as traduções e as
-palavras de cada fala (veja [Banco de dados](#banco-de-dados-postgresql)).
+O app é cliente da API do Legendas YT: o servidor busca a legenda no YouTube, traduz as falas e
+guarda tudo num banco PostgreSQL (vídeos recentes, preferências, legendas com as traduções e as
+palavras de cada fala). Veja [Servidor da API](#servidor-da-api).
 
 ## Instalar e rodar
 
@@ -16,8 +17,8 @@ python app.py
 python app.py "https://www.youtube.com/watch?v=XXXXXXXXXXX"
 ```
 
-Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados, no menu do app
-(veja [Banco de dados](#banco-de-dados-postgresql)).
+Depois, preencha o endereço e a chave da API pelo botão do servidor, no menu do app
+(veja [Servidor da API](#servidor-da-api)).
 
 **Windows 10/11:** funciona direto (usa o WebView2 do Edge, já instalado).
 **Ubuntu:** instale um motor web para o pywebview, por exemplo
@@ -41,12 +42,12 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
 
    Com o mouse sobre a janela pequena, o botão no canto de cima troca entre vídeo e legenda.
    Aumente a janela para o menu e a lista voltarem.
-5. **Recentes** lista todos os vídeos guardados no banco de dados, sem limite, com o ponto onde
+5. **Recentes** lista todos os vídeos guardados no servidor, sem limite, com o ponto onde
    você parou (o total aparece no topo da lista); clique para continuar dali. Para mudar a ordem
    (é a ordem da sequência do item 6), clique num vídeo, segure e arraste para cima ou para baixo:
    os outros abrem espaço e, perto da borda, a lista rola sozinha; Esc desiste. As setas ao lado de
    cada vídeo também o sobem ou descem uma posição. O **×** tira o vídeo da lista; a legenda e as
-   palavras dele continuam no banco.
+   palavras dele continuam no banco do servidor.
 6. Quando um vídeo termina, o app toca o de baixo na lista de Recentes (marcado **a seguir**),
    de onde ele tinha parado, e assim por diante até o fim da lista. Um link novo entra no topo;
    um vídeo aberto pela lista fica no lugar dele, para a sequência seguir dali. Se um vídeo da
@@ -55,49 +56,68 @@ Depois, preencha os dados de acesso ao PostgreSQL pelo botão do banco de dados,
 7. Ao abrir o app de novo, ele volta no último vídeo assistido, parado onde estava,
    com o mesmo tamanho de legenda, o mesmo modo (original, tradução ou os dois) e o mesmo
    modo da janela pequena (só vídeo ou só legenda).
-   O histórico e essas preferências ficam no banco de dados.
+   O histórico, o tamanho da legenda e o modo ficam no servidor; o modo da janela pequena fica
+   neste computador (o servidor não guarda essa preferência), em
+   `%APPDATA%\LegendasYT\preferencias-locais.json` no Windows ou
+   `~/.local/share/LegendasYT/preferencias-locais.json` no Linux.
 
-## Banco de dados (PostgreSQL)
+## Servidor da API
 
-O app guarda no PostgreSQL a lista de Recentes (com onde cada vídeo parou), as preferências, as
-legendas de cada vídeo com a tradução de cada fala e as palavras de cada fala, separadas. Um vídeo
-que já foi aberto volta do banco na hora, sem baixar a legenda nem traduzir de novo; se a tradução
-tinha ficado pela metade, só o que falta vai para o tradutor.
+Quem busca as legendas, traduz e guarda tudo é o servidor da API do Legendas YT (FastAPI). A
+documentação das rotas fica no próprio servidor, em `http://servidor:8000/docs`. Um vídeo que já
+foi aberto volta do banco na hora, sem baixar a legenda nem traduzir de novo.
 
-1. Instale o PostgreSQL (versão 10 ou mais nova) ou use um servidor que você já tenha.
-2. No app, clique no botão do banco de dados (o cilindro, no fim do menu) e preencha servidor,
-   porta, banco, usuário e senha. **Testar** conecta sem gravar nada; **Salvar** grava e o app
-   passa a usar esse banco na hora, sem reabrir. Servidor na nuvem que exige conexão segura:
-   em "Conexão segura (SSL)", escolha **Exigir**. A senha salva não volta para a tela: deixe o
-   campo em branco para mantê-la.
-3. Os dados de acesso ficam no arquivo `.env` da pasta do app, que é oculto e fica fora do git
-   (`.gitignore`), porque tem a senha. Dá para editá-lo à mão também (no Windows, `notepad .env`
-   dentro da pasta); o modelo, sem senha, é o `.env.example`:
+1. No app, clique no botão do servidor (no fim do menu) e preencha:
+   - **Endereço**: o do servidor, por exemplo `http://servidor:8000`. Dá para colar o endereço da
+     documentação (`…:8000/docs`): o app tira o `/docs`.
+   - **Chave (API_TOKEN)**: a chave `API_TOKEN` do `.env` do servidor, só a chave, sem `Bearer`.
+
+   **Testar** confere o endereço e a chave sem gravar nada; **Salvar** grava e o app passa a usar
+   esse servidor na hora, sem reabrir. A chave salva não volta para a tela: deixe o campo em branco
+   para mantê-la.
+2. O endereço e a chave ficam no arquivo `.env` da pasta do app, que é oculto e fica fora do git
+   (`.gitignore`), porque tem a chave. Dá para editá-lo à mão também (no Windows, `notepad .env`
+   dentro da pasta); o modelo, sem chave, é o `.env.example`:
    ```
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_NAME=legendas_yt
-   DB_USER=postgres
-   DB_PASSWORD=sua senha
+   API_URL=http://servidor:8000
+   API_TOKEN=sua chave
    ```
-   Para testar a conexão sem abrir a janela: a primeira linha de `python app.py --diagnostico`
-   diz se conectou e quanto já está guardado. Se o banco `legendas_yt` ainda não existir, o app
-   tenta criá-lo (em UTF8); as tabelas ele cria sozinho.
+   Para testar sem abrir a janela: `python app.py --diagnostico` diz se conectou e quanto o banco do
+   servidor já tem guardado, e mostra o diagnóstico do próprio servidor (tradutores e, com um link,
+   as legendas do vídeo). As linhas `DB_*` de versões antigas do `.env` não são mais usadas.
 
-Na primeira conexão, o histórico e as preferências das versões antigas (arquivos em
-`%APPDATA%\LegendasYT\` no Windows ou `~/.local/share/LegendasYT/` no Linux) são copiados para o
-banco; os arquivos ficam onde estão. A lista de Recentes já teve um limite de 30 vídeos: na
-primeira vez que esta versão abre, os vídeos do banco que tinham saído dela voltam, no fim da
-lista (os mais novos primeiro). Sem banco (não configurado ou fora do ar) o app funciona, mas
-não guarda nada: o motivo aparece em vermelho no topo da janela (clique nele para abrir a
-configuração) e o botão do banco ganha um ponto vermelho; quando o servidor volta, o app reconecta
-sozinho.
+Sem servidor (não configurado, fora do ar ou com a chave recusada) o vídeo toca, mas sem legenda e
+sem guardar nada: o motivo aparece em vermelho no topo da janela (clique nele para abrir a
+configuração) e o botão do servidor ganha um ponto vermelho. O app tenta de novo sozinho (logo
+depois de salvar um endereço ou uma chave nova, na hora); onde cada vídeo parou e as preferências
+mudadas nesse meio-tempo vão para o servidor quando ele volta. Se o servidor reiniciar no meio de
+uma legenda, o app abre o vídeo de novo e a legenda continua.
+
+O app usa estas rotas (todas pedem a chave no cabeçalho `Authorization: Bearer …`):
+
+| Rota | Para quê |
+|---|---|
+| `GET /status` | o botão do servidor e o diagnóstico: a API e o banco do servidor estão no ar? |
+| `POST /abrir` | abrir um vídeo: o servidor começa a preparar a legenda e devolve um `job` |
+| `GET /legendas/{job}` | as falas, as traduções que chegaram desde a última consulta e a mensagem |
+| `POST /legendas/{job}/foco` | em que fala o vídeo está: esse trecho é traduzido primeiro |
+| `GET /recentes`, `PUT /recentes` | a lista de Recentes; a nova ordem (setas, arrastar e o ×) |
+| `POST /recentes/{video}/posicao` | onde o vídeo parou |
+| `GET /preferencias`, `PUT /preferencias` | tamanho da legenda e o que mostrar sobre o vídeo |
+| `GET /diagnostico` | `python app.py --diagnostico` |
+
+O × manda ao servidor a lista sem o vídeo (`PUT /recentes`). Se o servidor não tirar o vídeo da
+lista, ele volta para a tela, com o aviso no topo da lista e o detalhe no `legendas-yt.log`.
+
+### O banco de dados do servidor
+
+O servidor guarda tudo no PostgreSQL, nestas tabelas:
 
 | Tabela | O que guarda |
 |---|---|
 | `videos` | um por vídeo do YouTube: título e canal |
 | `recentes` | a lista Recentes, na ordem da tela, com onde cada vídeo parou: todos os vídeos, menos os tirados com × |
-| `preferencias` | tamanho da legenda, o que mostrar sobre o vídeo e o que a janela pequena mostra |
+| `preferencias` | tamanho da legenda e o que mostrar sobre o vídeo |
 | `legendas` | as faixas de legenda baixadas: idioma, se é automática, idioma da tradução |
 | `legendas_escolhidas` | que faixa cada opção do seletor de idioma abriu em cada vídeo |
 | `frases` | as falas: início, duração, texto original e tradução |
@@ -106,7 +126,7 @@ sozinho.
 | `frases_en_pt` (view) | as falas com o inglês e o português lado a lado |
 
 As palavras são só letras, em minúsculas, com apóstrofo ou hífen no meio (`don't`,
-`inscreva-se`); números e pontuação ficam de fora. Exemplos de consulta:
+`inscreva-se`); números e pontuação ficam de fora. Exemplos de consulta, direto no banco do servidor:
 
 ```sql
 -- as 50 palavras em inglês que mais aparecem
@@ -125,24 +145,16 @@ SELECT DISTINCT f.titulo, f.ingles, f.portugues
 
 ## Como funciona
 
-- `youtube-transcript-api` baixa a legenda do vídeo (manual ou automática), com tempos.
-- `tradutor.py` traduz as falas em lotes pelo Google Tradutor (endpoint gratuito, sem chave),
-  sempre uma tradução por fala:
-  1. lote com uma fala por linha (o Google vê o contexto das frases);
-  2. se o Google juntar duas falas numa linha, o mesmo lote vai de novo num pedido só, com cada
-     fala num item separado: a resposta traz sempre uma tradução por fala;
-  3. se isso também falhar, fala por fala (um pedido por fala, mais lento).
-  O trecho onde o vídeo está é traduzido primeiro. Lotes que falharem são tentados de novo
-  após 5, 15 e 30 s, e o erro aparece em vermelho no topo da janela.
-- Se o Google falhar, entra a reserva: o MyMemory (gratuito, sem cadastro e sem e-mail). Ele aceita
-  até 5.000 caracteres por dia (umas 200 falas, alguns minutos de vídeo) e 500 bytes por pedido,
-  então as falas vão em lotes menores, a partir do trecho onde o vídeo está; se as linhas não
-  baterem, o lote é dividido até casar. Quando a cota do dia acaba, o app avisa e espera o Google.
-- Se o Google bloquear por excesso de pedidos (HTTP 429), o app para de mandar pedidos a ele,
-  mostra a hora da próxima tentativa (depois de 2, 5, 10 e então a cada 15 min, ou do tempo que o
-  Google pedir) e retoma sozinho; daí em diante, manda no máximo 1 pedido a cada 2 s.
-- A reserva antiga, da Microsoft, saiu: o endpoint gratuito usado pelo Edge passou a responder
-  404 (novembro de 2026), e o Bing Tradutor web junta as falas.
+- No servidor: a legenda do vídeo (manual ou automática, com tempos) vem do YouTube, e as falas
+  são traduzidas em lotes pelo Google Tradutor, sempre uma tradução por fala, com o MyMemory de
+  reserva quando o Google falha ou bloqueia por excesso de pedidos (HTTP 429).
+- No app (`servidor.py` fala com a API): abrir um vídeo é um `POST /abrir`; depois o app consulta
+  `GET /legendas/{job}` a cada 0,5–1 s, pedindo só as traduções novas, até o servidor dizer que
+  terminou. As falas e as traduções vão para a interface conforme chegam. Quando o vídeo está num
+  trecho ainda sem tradução, o app avisa o servidor (`/foco`), que traduz esse trecho primeiro.
+- Onde o vídeo parou (a cada 5 s tocando, e ao pausar, terminar ou trocar de vídeo) e as
+  preferências vão para o servidor numa thread à parte: a interface não espera a rede.
+- A chave fica só no Python: a página da interface nunca a vê.
 - A interface (`ui/index.html`) usa a API oficial do player do YouTube e consulta o tempo
   do vídeo 10×/s para mostrar a fala certa.
 - A interface é servida por um servidor local e aberta em `http://localhost:8765` — por nome,
@@ -152,27 +164,27 @@ SELECT DISTINCT f.titulo, f.ingles, f.portugues
 ## Se a tradução não aparecer
 
 1. Leia a mensagem em vermelho no topo da janela.
-2. Rode o diagnóstico (não abre janela; testa o banco de dados, os dois modos do Google, a
-   reserva MyMemory e as legendas do vídeo):
+2. Rode o diagnóstico (não abre janela; testa o servidor, o banco dele, os tradutores e as
+   legendas do vídeo):
    ```bash
    python app.py --diagnostico "https://www.youtube.com/watch?v=XXXXXXXXXXX"
    ```
-3. Os detalhes de cada erro ficam em `legendas-yt.log`, na pasta do app.
+3. Os detalhes de cada erro do app ficam em `legendas-yt.log`, na pasta do app; os da tradução,
+   no log do servidor.
 4. "O Google bloqueou temporariamente as traduções por excesso de pedidos (HTTP 429)": o Google
-   barrou este IP por um tempo, que pode passar de uma hora (vídeos muito longos ou muitos vídeos
-   seguidos). Não precisa fazer nada: enquanto isso o MyMemory traduz o trecho que está passando
-   (até acabar a cota do dia), e o app mostra a hora da próxima tentativa no Google e volta a
-   usá-lo sozinho.
+   barrou o IP do servidor por um tempo, que pode passar de uma hora (vídeos muito longos ou
+   muitos vídeos seguidos). Não precisa fazer nada: enquanto isso o MyMemory traduz o trecho que
+   está passando (até acabar a cota do dia, de 5.000 caracteres), e o servidor volta ao Google
+   sozinho.
 
 ## Limitações
 
+- Precisa do servidor da API no ar. Sem ele, o vídeo toca, mas sem legenda.
 - Precisa que o vídeo tenha legenda (manual ou automática). Sem legenda nenhuma, não há o que traduzir.
 - Vídeos cujo dono bloqueou reprodução fora do YouTube (alguns clipes de gravadoras)
   não tocam no app — aparece "não permite reprodução fora do YouTube".
-- As legendas vêm de uma biblioteca não oficial e a tradução usa os endpoints gratuitos do
-  Google Tradutor e, na reserva, do MyMemory (5.000 caracteres por dia: não dá para um vídeo
-  inteiro). Se algo parar de funcionar, atualize com
-  `pip install -U -r requirements.txt` e rode o diagnóstico.
+- Com o endereço em `http://`, a chave vai sem criptografia pela rede. Para um servidor na
+  internet, prefira `https://` (um proxy reverso com certificado na frente da API) ou uma VPN.
 
 ## Gerar um .exe (opcional)
 

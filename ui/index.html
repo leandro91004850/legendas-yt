@@ -25,10 +25,10 @@
   button:hover { background: #2d2d33; }
   button.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
   .group { display: flex; gap: 4px; }
-  #status, #playerError, #dbStatus { flex: 1 1 220px; font-size: 12px; line-height: 1.3; }
+  #status, #playerError, #srvStatus { flex: 1 1 220px; font-size: 12px; line-height: 1.3; }
   #status { color: var(--muted); }
-  #status:empty, #playerError:empty, #dbStatus:empty { display: none; }
-  #status.err, #playerError, #dbStatus { color: #ff7a70; }
+  #status:empty, #playerError:empty, #srvStatus:empty { display: none; }
+  #status.err, #playerError, #srvStatus { color: #ff7a70; }
 
   #recent { position: absolute; top: calc(100% + 4px); left: 12px; width: min(590px, calc(100vw - 24px));
     max-height: 70vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line);
@@ -70,31 +70,30 @@
   body.row-drag, body.row-drag * { cursor: grabbing !important; user-select: none; }
   .r-empty { padding: 14px 12px; color: var(--muted); }
 
-  /* botão do banco de dados (ponto vermelho: sem conexão) e o painel com os dados de acesso */
-  #dbBtn { position: relative; align-self: stretch; display: flex; align-items: center; padding: 0 10px; }
-  #dbBtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-  #dbBtn.warn::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px;
+  /* botão do servidor da API (ponto vermelho: sem conexão) e o painel com o endereço e a chave */
+  #srvBtn { position: relative; align-self: stretch; display: flex; align-items: center; padding: 0 10px; }
+  #srvBtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4;
+    stroke-linecap: round; }
+  #srvBtn.warn::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px;
     border-radius: 50%; background: var(--red); }
-  #dbStatus { cursor: pointer; }
-  #dbStatus:hover { text-decoration: underline; }
-  #dbPanel { position: absolute; top: calc(100% + 4px); right: 12px; width: min(380px, calc(100vw - 24px));
+  #srvStatus { cursor: pointer; }
+  #srvStatus:hover { text-decoration: underline; }
+  #srvPanel { position: absolute; top: calc(100% + 4px); right: 12px; width: min(380px, calc(100vw - 24px));
     max-height: 80vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line);
     border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
-  #dbPanel[hidden] { display: none; }
-  #dbPanel .head { padding: 8px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
-  #dbForm { display: grid; gap: 8px; padding: 10px 12px 12px; }
-  #dbForm label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
-  #dbForm input, #dbForm select { width: 100%; min-width: 0; font-size: 14px; }
-  #dbForm .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #dbForm .row.port { grid-template-columns: 1fr 90px; }
-  #dbForm .actions { display: flex; justify-content: flex-end; gap: 8px; }
-  #dbForm .note { margin: 0; font-size: 11px; line-height: 1.35; color: var(--muted); }
-  #dbForm button:disabled { opacity: .5; cursor: default; }
-  #dbMsg { font-size: 12px; line-height: 1.35; }
-  #dbMsg:empty { display: none; }
-  #dbMsg.ok { color: #7bd88f; }
-  #dbMsg.err { color: #ff7a70; }
-  #dbMsg.busy { color: var(--muted); }
+  #srvPanel[hidden] { display: none; }
+  #srvPanel .head { padding: 8px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  #srvForm { display: grid; gap: 8px; padding: 10px 12px 12px; }
+  #srvForm label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+  #srvForm input { width: 100%; min-width: 0; font-size: 14px; }
+  #srvForm .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  #srvForm .note { margin: 0; font-size: 11px; line-height: 1.35; color: var(--muted); }
+  #srvForm button:disabled { opacity: .5; cursor: default; }
+  #srvMsg { font-size: 12px; line-height: 1.35; }
+  #srvMsg:empty { display: none; }
+  #srvMsg.ok { color: #7bd88f; }
+  #srvMsg.err { color: #ff7a70; }
+  #srvMsg.busy { color: var(--muted); }
 
   main { flex: 1; display: flex; min-height: 0; }
   #stage { flex: 1; min-width: 0; position: relative; background: #000;
@@ -205,43 +204,29 @@
   </div>
   <button id="toggleSide" title="Mostrar/ocultar lista de falas">☰</button>
   <button id="fullscreen" title="Tela cheia (com legendas)">⛶</button>
-  <button id="dbBtn" title="Banco de dados" aria-label="Configurar o banco de dados" aria-haspopup="dialog">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="3.6" rx="5.6" ry="2.1"/>
-      <path d="M2.4 3.6v8.8c0 1.16 2.5 2.1 5.6 2.1s5.6-.94 5.6-2.1V3.6M2.4 8c0 1.16 2.5 2.1 5.6 2.1s5.6-.94 5.6-2.1"/></svg>
+  <button id="srvBtn" title="Servidor da API" aria-label="Configurar o servidor da API" aria-haspopup="dialog">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.2" width="12" height="4.8" rx="1.2"/>
+      <rect x="2" y="9" width="12" height="4.8" rx="1.2"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></svg>
   </button>
   <span id="playerError"></span>
   <span id="status"></span>
-  <span id="dbStatus" title="Clique para configurar o banco de dados"></span>
+  <span id="srvStatus" title="Clique para configurar o servidor da API"></span>
   <div id="recent" hidden>
     <div class="head" id="recentHead">Vídeos — clique para continuar de onde parou</div>
     <div id="recentList"></div>
   </div>
-  <div id="dbPanel" role="dialog" aria-label="Banco de dados" hidden>
-    <div class="head">Banco de dados (PostgreSQL)</div>
-    <form id="dbForm" autocomplete="off" novalidate>
-      <div class="row port">
-        <label>Servidor<input name="host" placeholder="localhost" spellcheck="false"></label>
-        <label>Porta<input name="port" placeholder="5432" inputmode="numeric" spellcheck="false"></label>
-      </div>
-      <div class="row">
-        <label>Banco<input name="dbname" placeholder="legendas_yt" spellcheck="false"></label>
-        <label>Usuário<input name="user" placeholder="postgres" spellcheck="false"></label>
-      </div>
-      <label>Senha<input name="password" type="password" autocomplete="new-password" spellcheck="false"></label>
-      <label>Conexão segura (SSL)
-        <select name="sslmode">
-          <option value="">Padrão</option>
-          <option value="require">Exigir (servidor na nuvem)</option>
-          <option value="disable">Desligada</option>
-        </select>
-      </label>
-      <div id="dbMsg" role="status"></div>
+  <div id="srvPanel" role="dialog" aria-label="Servidor da API" hidden>
+    <div class="head">Servidor da API do Legendas YT</div>
+    <form id="srvForm" autocomplete="off" novalidate>
+      <label>Endereço<input name="url" placeholder="http://servidor:8000" inputmode="url" spellcheck="false"></label>
+      <label>Chave (API_TOKEN)<input name="token" type="password" autocomplete="new-password" spellcheck="false"></label>
+      <div id="srvMsg" role="status"></div>
       <div class="actions">
-        <button type="button" id="dbTest">Testar</button>
-        <button type="submit" class="primary" id="dbSave">Salvar</button>
+        <button type="button" id="srvTest">Testar</button>
+        <button type="submit" class="primary" id="srvSave">Salvar</button>
       </div>
-      <p class="note">Guarda os recentes, as legendas e as palavras. Os dados de acesso ficam no arquivo
-        .env do app, oculto e fora do git.</p>
+      <p class="note">O servidor busca as legendas, traduz e guarda os recentes, as legendas e as palavras.
+        O endereço e a chave ficam no arquivo .env do app, oculto e fora do git.</p>
     </form>
   </div>
 </header>
@@ -354,7 +339,8 @@
 
   // ---------- abrir vídeo ----------
   // opts.start / opts.autoplay / opts.keepPlace: usados ao abrir pelo histórico (o vídeo fica no
-  // lugar dele na lista); opts.auto: aberto sozinho, porque o anterior terminou
+  // lugar dele na lista); opts.auto: aberto sozinho, porque o anterior terminou; opts.restoring: o
+  // app acabou de abrir e volta no último vídeo assistido (no servidor, a lista não muda)
   async function openVideo(opts = {}) {
     const url = $('url').value.trim();
     if (!url) return;
@@ -362,7 +348,7 @@
     const key = url + '|' + $('source').value;            // colar + Enter não pede 2 vezes
     if (key === lastReq.key && Date.now() - lastReq.at < 1500) return;
     lastReq = { key, at: Date.now() };
-    const r = await window.pywebview.api.load(url, $('source').value, !!opts.keepPlace);
+    const r = await window.pywebview.api.load(url, $('source').value, !!opts.keepPlace, !!opts.restoring);
     if (!r.ok) { setStatusText(r.error, true); return; }
     if (r.job > job) { job = r.job; reset(); }
     if (r.videoId !== currentId) {
@@ -378,7 +364,7 @@
     render();
   }
 
-  // ---------- histórico (gravado pelo Python: sobrevive ao fechar o app) ----------
+  // ---------- histórico (fica no servidor: sobrevive ao fechar o app) ----------
   const hasApi = () => !!(window.pywebview && window.pywebview.api);
 
   // onde retomar: 3 s antes de onde parou; do começo se mal tinha começado ou se já tinha terminado
@@ -398,8 +384,13 @@
   }
   setInterval(() => saveProgress(false), 1000);
 
+  // a lista vem do servidor; sem conexão, fica a que já estava aqui (a sequência continua com ela)
   async function loadRecent() {
-    try { recent = hasApi() ? (await window.pywebview.api.history()) || [] : []; } catch { recent = []; }
+    if (!hasApi()) return;
+    try {
+      const r = await window.pywebview.api.history();
+      if (Array.isArray(r)) recent = r;
+    } catch {}
   }
 
   function renderRecent() {
@@ -452,75 +443,82 @@
 
   async function toggleRecent() {
     if (!$('recent').hidden) { $('recent').hidden = true; return; }
-    $('dbPanel').hidden = true;
+    $('srvPanel').hidden = true;
     await loadRecent();
     renderRecent();
     $('recent').hidden = false;
   }
 
-  // ---------- banco de dados: o botão do menu mostra os dados de acesso (gravados no .env) ----------
-  async function openDbPanel() {
+  // ---------- servidor da API: o botão do menu mostra o endereço e a chave (gravados no .env) ----------
+  async function openServerPanel() {
     $('recent').hidden = true;
-    const f = $('dbForm');
+    const f = $('srvForm');
     let c = {};
-    try { c = (await window.pywebview.api.db_config()) || {}; } catch {}
-    f.host.value = c.host || '';
-    f.port.value = c.port || '';
-    f.dbname.value = c.dbname || '';
-    f.user.value = c.user || '';
-    f.password.value = '';             // a senha salva não vem para a tela
-    f.password.placeholder = c.hasPassword ? 'em branco: mantém a senha salva' : 'sem senha';
-    if (c.sslmode && ![...f.sslmode.options].some(o => o.value === c.sslmode)) {
-      f.sslmode.add(new Option(c.sslmode, c.sslmode));   // modo escrito à mão no .env
-    }
-    f.sslmode.value = c.sslmode || '';
-    setDbMsg($('dbStatus').textContent, 'err');          // o problema de agora, se houver
-    const p = $('dbPanel');
+    try { c = (await window.pywebview.api.server_config()) || {}; } catch {}
+    f.url.value = c.url || '';
+    f.token.value = '';                // a chave salva não vem para a tela
+    f.token.placeholder = c.hasToken ? 'em branco: mantém a chave salva' : 'a chave API_TOKEN do servidor';
+    setServerMsg($('srvStatus').textContent, 'err');      // o problema de agora, se houver
+    const p = $('srvPanel');
     p.hidden = false;
     // janela baixa: o painel não passa da borda de baixo (rola por dentro)
     p.style.maxHeight = Math.max(160, innerHeight - p.getBoundingClientRect().top - 8) + 'px';
-    (c.hasPassword ? f.host : f.password).focus();
+    (c.url && !c.hasToken ? f.token : f.url).focus();
   }
 
-  function setDbMsg(text, kind) {
-    $('dbMsg').textContent = text || '';
-    $('dbMsg').className = kind || '';
+  function setServerMsg(text, kind) {
+    $('srvMsg').textContent = text || '';
+    $('srvMsg').className = kind || '';
   }
 
-  // Testar: conecta com os dados da tela, sem gravar. Salvar: grava no .env e passa a usar esse banco.
-  async function dbAction(save) {
-    const f = $('dbForm'), buttons = [$('dbTest'), $('dbSave')];
-    const data = { host: f.host.value, port: f.port.value, dbname: f.dbname.value, user: f.user.value,
-                   password: f.password.value, sslmode: f.sslmode.value };
+  // Testar: confere o endereço e a chave da tela, sem gravar. Salvar: grava no .env e passa a usar
+  // esse servidor (as preferências vêm dele; a legenda que esperava o servidor chega sozinha)
+  async function serverAction(save) {
+    const f = $('srvForm'), buttons = [$('srvTest'), $('srvSave')];
+    const data = { url: f.url.value, token: f.token.value };
     buttons.forEach(b => { b.disabled = true; });
-    setDbMsg(save ? 'Gravando e conectando…' : 'Testando a conexão…', 'busy');
+    setServerMsg(save ? 'Gravando e conectando…' : 'Testando a conexão…', 'busy');
     let r;
-    try { r = await window.pywebview.api[save ? 'db_save' : 'db_test'](data); }
+    try { r = await window.pywebview.api[save ? 'server_save' : 'server_test'](data); }
     catch (e) { r = { ok: false, message: 'Erro: ' + e }; }
     buttons.forEach(b => { b.disabled = false; });
-    setDbMsg(r.message, r.ok ? 'ok' : 'err');
+    setServerMsg(r.message, r.ok ? 'ok' : 'err');
     if (save && r.saved) {
-      app.setDbStatus(r.status || '');
-      if (f.password.value) { f.password.value = ''; f.password.placeholder = 'em branco: mantém a senha salva'; }
+      app.setServerStatus(r.status || '');
+      if (r.url) f.url.value = r.url;  // como ficou gravado (ex.: sem o /docs do fim)
+      if (f.token.value) { f.token.value = ''; f.token.placeholder = 'em branco: mantém a chave salva'; }
+      if (r.ok) loadPrefs();
     }
   }
 
   // abrir pela lista não tira o vídeo do lugar: quando ele terminar, a sequência segue para o de baixo
-  function openFromHistory(h, autoplay, auto = false) {
+  function openFromHistory(h, autoplay, auto = false, restoring = false) {
     $('url').value = h.url;
     $('source').value = h.source || 'auto';
-    return openVideo({ start: resumePoint(h), autoplay, keepPlace: true, auto });
+    return openVideo({ start: resumePoint(h), autoplay, keepPlace: true, auto, restoring });
   }
 
+  // tira da tela na hora e pede ao servidor, que devolve a lista como ficou: se o vídeo continua
+  // nela (ou se não deu para falar com o servidor), ele volta, com o motivo no topo da lista
   async function removeRecent(id) {
     const i = recent.findIndex(h => h.id === id);
     if (i < 0) return;
     // o vídeo que está tocando (ou o que viria depois dele) saiu da lista: guarda quem vem
     // em seguida, para a sequência continuar dali quando o atual terminar
+    const hint = nextHint;
     if (id === currentId || id === nextHint) nextHint = recent[i + 1] ? recent[i + 1].id : null;
-    recent.splice(i, 1);
+    const [h] = recent.splice(i, 1);
     renderRecent();
-    try { await window.pywebview.api.remove_from_history(id); } catch {}
+    let left = null;
+    try { left = await window.pywebview.api.remove_from_history(id); } catch {}
+    if (Array.isArray(left) && !left.some(x => x.id === id)) return;     // saiu
+    nextHint = hint;
+    if (Array.isArray(left)) recent = left;
+    else if (!recent.includes(h)) recent.splice(Math.min(i, recent.length), 0, h);
+    renderRecent();
+    $('recentHead').textContent = Array.isArray(left)
+      ? 'O servidor não tirou o vídeo da lista: veja o legendas-yt.log.'
+      : 'Sem conexão com o servidor: o vídeo continua na lista.';
   }
 
   // leva o vídeo da posição i para a j (setas ou arrastando) e grava; a sequência segue a nova
@@ -679,12 +677,12 @@
   const app = {
     setStatus(j, msg, err) { if (j >= job) setStatusText(msg, err, j); },
 
-    // banco de dados não configurado ou fora do ar: o app funciona, mas não guarda nada.
-    // O aviso e o ponto vermelho no botão do banco abrem a configuração.
-    setDbStatus(msg) {
-      $('dbStatus').textContent = msg || '';
-      $('dbBtn').classList.toggle('warn', !!msg);
-      $('dbBtn').title = msg ? 'Banco de dados: sem conexão' : 'Banco de dados';
+    // servidor da API não configurado, fora do ar ou sem banco de dados: o vídeo toca, mas sem
+    // legenda e sem guardar nada. O aviso e o ponto vermelho no botão do servidor abrem a configuração.
+    setServerStatus(msg) {
+      $('srvStatus').textContent = msg || '';
+      $('srvBtn').classList.toggle('warn', !!msg);
+      $('srvBtn').title = msg ? 'Servidor da API: com problema' : 'Servidor da API';
     },
 
     onTranscript(j, m) {
@@ -952,7 +950,8 @@
 
   function setCompact(value) { compact = value; applyCompact(); savePref('compact', compact); }
 
-  // preferências ficam no banco de dados (o localStorage é apagado ao fechar: o WebView roda em modo privado)
+  // preferências ficam no servidor, e a da janela pequena neste computador (o localStorage é apagado
+  // ao fechar: o WebView roda em modo privado)
   function savePref(key, value) { if (hasApi()) window.pywebview.api.set_pref(key, value); }
 
   async function loadPrefs() {
@@ -973,16 +972,16 @@
 
   $('open').onclick = () => openVideo();
   $('recentBtn').onclick = e => { e.stopPropagation(); toggleRecent(); };
-  $('dbBtn').onclick = e => {
+  $('srvBtn').onclick = e => {
     e.stopPropagation();
-    if ($('dbPanel').hidden) openDbPanel(); else $('dbPanel').hidden = true;
+    if ($('srvPanel').hidden) openServerPanel(); else $('srvPanel').hidden = true;
   };
-  $('dbStatus').onclick = e => { e.stopPropagation(); openDbPanel(); };
-  $('dbTest').onclick = () => dbAction(false);
-  $('dbForm').onsubmit = e => { e.preventDefault(); dbAction(true); };
+  $('srvStatus').onclick = e => { e.stopPropagation(); openServerPanel(); };
+  $('srvTest').onclick = () => serverAction(false);
+  $('srvForm').onsubmit = e => { e.preventDefault(); serverAction(true); };
   document.addEventListener('click', e => {
     if (!$('recent').hidden && !$('recent').contains(e.target)) $('recent').hidden = true;
-    if (!$('dbPanel').hidden && !$('dbPanel').contains(e.target)) $('dbPanel').hidden = true;
+    if (!$('srvPanel').hidden && !$('srvPanel').contains(e.target)) $('srvPanel').hidden = true;
   });
   $('url').addEventListener('keydown', e => { if (e.key === 'Enter') openVideo(); });
   $('url').addEventListener('paste', () => setTimeout(openVideo, 0));
@@ -1005,7 +1004,7 @@
   $('exitfs').onclick = toggleFs;
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && drag && drag.on) { endDrag(false); return; }   // desiste do arrasto
-    if (e.key === 'Escape') { $('recent').hidden = true; $('dbPanel').hidden = true; }
+    if (e.key === 'Escape') { $('recent').hidden = true; $('srvPanel').hidden = true; }
     if (e.key === 'Escape' && document.body.classList.contains('fs')) toggleFs();
     if (e.key === 'F11') { e.preventDefault(); toggleFs(); }
     // espaço pausa e continua, menos quando o foco está num campo ou botão (lá ele é do campo)
@@ -1018,13 +1017,13 @@
   // vídeo passado pela linha de comando (?u=...); sem ele, reabre o último vídeo assistido, parado
   // onde estava (nem sempre é o do topo: vídeo aberto pela lista fica no lugar dele)
   window.addEventListener('pywebviewready', async () => {
-    window.pywebview.api.db_status().then(app.setDbStatus, () => {});
+    window.pywebview.api.server_status().then(app.setServerStatus, () => {});
     loadPrefs();
     const u = new URLSearchParams(location.search).get('u');
     if (u) { $('url').value = u; openVideo(); return; }
     await loadRecent();
     const last = recent.reduce((a, h) => ((h.at || 0) > (a.at || 0) ? h : a), recent[0]);
-    if (last) openFromHistory(last, false);
+    if (last) openFromHistory(last, false, false, true);
   });
 })();
 </script>
